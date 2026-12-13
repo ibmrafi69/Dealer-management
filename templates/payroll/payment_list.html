@@ -1,0 +1,171 @@
+{% extends "base_app.html" %}
+{% block title %}Salary Payment Transactions | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">DISBURSAL AUDIT LEDGER</p>
+        <h1>Salary Payment Transactions</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="dark-button" href="{% url 'payroll:payment-create' %}">+ Record Payment</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<!-- Summary KPI Cards -->
+<div class="metric-grid summary-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px;">
+    <div class="metric-card">
+        <span>Total Transactions</span>
+        <strong>{{ totals.count }}</strong>
+    </div>
+    <div class="metric-card metric-primary">
+        <span>Active Disbursals</span>
+        <strong style="color: var(--success, #198038);">{{ totals.active_count }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Reversed Transactions</span>
+        <strong style="color: var(--danger, #da1e28);">{{ totals.reversed_count }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Total Disbursed Volume</span>
+        <strong style="color: var(--primary, #0f62fe);">৳{{ totals.total_amount|floatformat:2 }}</strong>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="report-filter" style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+    <div style="flex: 2; min-width: 160px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Search</label>
+        <input name="q" value="{{ query }}" placeholder="Trx ID, staff name, reference..." class="form-input" style="width: 100%; padding: 6px 10px;">
+    </div>
+
+    <div style="flex: 1; min-width: 140px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Staff</label>
+        <select name="employee_id" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="">All Staff</option>
+            {% for e in all_employees %}
+            <option value="{{ e.id }}" {% if emp_id == e.id|stringformat:"i" %}selected{% endif %}>{{ e.name }} ({{ e.employee_id }})</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 110px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Month</label>
+        <input name="month" value="{{ month }}" placeholder="YYYY-MM" class="form-input" style="width: 100%; padding: 6px 10px;">
+    </div>
+
+    <div style="flex: 1; min-width: 120px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Method</label>
+        <select name="payment_method" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="all" {% if p_method == 'all' %}selected{% endif %}>All Methods</option>
+            <option value="Cash" {% if p_method == 'Cash' %}selected{% endif %}>Cash</option>
+            <option value="Bank Transfer" {% if p_method == 'Bank Transfer' %}selected{% endif %}>Bank Transfer</option>
+            <option value="bKash" {% if p_method == 'bKash' %}selected{% endif %}>bKash</option>
+            <option value="Nagad" {% if p_method == 'Nagad' %}selected{% endif %}>Nagad</option>
+            <option value="Rocket" {% if p_method == 'Rocket' %}selected{% endif %}>Rocket</option>
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 110px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Status</label>
+        <select name="status" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+            <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+            <option value="reversed" {% if status == 'reversed' %}selected{% endif %}>Reversed</option>
+        </select>
+    </div>
+
+    <div>
+        <button type="submit" class="dark-button" style="padding: 7px 14px;">Filter</button>
+        <a href="{% url 'payroll:payment-list' %}" class="outline-button" style="padding: 7px 10px;">Reset</a>
+    </div>
+</form>
+
+<!-- Table -->
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; overflow: hidden; margin-bottom: 24px;">
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background: var(--surface-muted, #f1f3f5); text-align: left; color: var(--ink-muted); border-bottom: 1px solid var(--line, #e0e0e0);">
+                    <th style="padding: 10px 12px;">Trx ID</th>
+                    <th style="padding: 10px 12px;">Date</th>
+                    <th style="padding: 10px 12px;">Employee</th>
+                    <th style="padding: 10px 12px;">Salary Month</th>
+                    <th style="padding: 10px 12px;">Type</th>
+                    <th style="padding: 10px 12px;">Channel</th>
+                    <th style="padding: 10px 12px;">Ref / Notes</th>
+                    <th style="padding: 10px 12px; text-align: right;">Amount (৳)</th>
+                    <th style="padding: 10px 12px; text-align: center;">Status</th>
+                    <th style="padding: 10px 12px; text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in payments %}
+                <tr style="border-bottom: 1px solid var(--line-subtle, #ebebeb); {% if p.is_reversed %}opacity: 0.65; background: #fff8f8;{% endif %}">
+                    <td style="padding: 10px 12px; font-weight: 700;">
+                        <a href="{% url 'payroll:payment-receipt' p.id %}" style="color: var(--primary, #0f62fe);">
+                            {{ p.transaction_id }}
+                        </a>
+                    </td>
+                    <td style="padding: 10px 12px; color: var(--ink-muted);">{{ p.payment_date }}</td>
+                    <td style="padding: 10px 12px;">
+                        <a href="{% url 'payroll:employee-detail' p.employee_id %}" style="font-weight: 600; color: inherit;">
+                            {{ p.employee.name }}
+                        </a>
+                        <div style="font-size: 11px; color: var(--ink-subtle);">{{ p.employee.employee_id }} &bull; {{ p.employee.designation }}</div>
+                    </td>
+                    <td style="padding: 10px 12px; font-weight: 600;">{{ p.salary_month }}</td>
+                    <td style="padding: 10px 12px;">{{ p.payment_type }}</td>
+                    <td style="padding: 10px 12px;">{{ p.payment_method }}</td>
+                    <td style="padding: 10px 12px; font-size: 12px; color: var(--ink-muted);">
+                        {% if p.reference_no %}Ref: {{ p.reference_no }}<br/>{% endif %}
+                        {{ p.notes|truncatechars:30|default:"-" }}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: {% if p.is_reversed %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+                        ৳{{ p.amount|floatformat:2 }}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: center;">
+                        {% if p.is_reversed %}
+                        <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--danger-soft); color: var(--danger); font-weight: 700;" title="{{ p.reversal_reason }}">
+                            REVERSED
+                        </span>
+                        {% else %}
+                        <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--success-soft); color: var(--success); font-weight: 600;">
+                            ACTIVE
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 8px 10px; text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a href="{% url 'payroll:payment-receipt' p.id %}" class="action-btn action-btn-neutral">
+                                Receipt
+                            </a>
+                            {% if not p.is_reversed %}
+                            <a href="{% url 'payroll:payment-reverse' p.id %}" class="action-btn action-btn-danger" title="Reverse Transaction">
+                                Reverse
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" style="padding: 24px; text-align: center; color: var(--ink-subtle);">
+                        No payment transactions match the specified filter.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

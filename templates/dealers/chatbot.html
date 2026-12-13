@@ -1,0 +1,193 @@
+{% extends "base_app.html" %}
+{% block title %}Credit Assistant | AAFIA ENTERPRISE{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">AI-powered database assistant</p>
+        <h1>Credit Management Assistant</h1>
+        <p class="setup-subtitle">Ask about shop balances, payments, credit history, routes, or groups.</p>
+    </div>
+</header>
+
+<section class="setup-card" style="max-width: 980px;">
+    <form method="post" class="product-form" id="credit-chat-form">
+        {% csrf_token %}
+        <div class="product-form-grid">
+            <label class="profile-wide" style="grid-column:1/-1;">
+                Ask a credit management question
+                <textarea id="credit-chat-query" name="query" rows="3" placeholder="For example: How much does Bismillah General Store currently owe us?" required>{{ query|default:'' }}</textarea>
+            </label>
+        </div>
+        <div class="product-form-actions">
+            <button class="dark-button" type="submit">Ask Assistant</button>
+            {% if pdf_url %}
+            <a class="outline-button" href="{{ pdf_url }}" target="_blank">Preview PDF</a>
+            <a class="outline-button" href="{{ pdf_download_url|default:pdf_url }}" download>Download PDF</a>
+            {% endif %}
+        </div>
+        <div id="credit-suggestion-list" class="credit-suggestion-list" aria-label="Suggested credit management prompts">
+            {% for suggestion in suggestions|slice:":8" %}
+            <button class="outline-button credit-suggestion" type="button" data-query="{{ suggestion|escape }}" title="Populate prompt">{{ suggestion }}</button>
+            {% endfor %}
+        </div>
+    </form>
+</section>
+
+<section class="setup-card" id="credit-chat-answer" style="max-width:980px;{% if not answer %} display:none;{% endif %}">
+{% if answer %}
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">Assistant response</p>
+            <h2>{{ answer }}</h2>
+        </div>
+    </div>
+    {% if rows %}
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    {% if row_type == 'due' %}<th>Shop</th><th>Contact</th><th>Location</th><th>Route</th><th>Group</th><th>Outstanding</th>
+                    {% elif row_type == 'memo' %}<th>Memo</th><th>Date</th><th>Amount</th><th>Status</th>
+                    {% elif row_type == 'payment' %}<th>Date</th><th>Amount</th><th>Method</th><th>Reference</th>
+                    {% elif row_type == 'balance' %}<th>Shop</th><th>Outstanding Balance</th>
+                    {% else %}<th>Date</th><th>Transaction Type</th><th>Debit</th><th>Credit</th><th>Running Balance</th><th>Memo</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    {% if row_type == 'due' %}
+                    <td><strong>{{ row.dealer.name }}</strong></td><td>{{ row.dealer.phone|default:'-' }}</td><td>{{ row.dealer.location|default:row.dealer.address|default:'-' }}</td><td>{{ row.dealer.route.route_name|default:'-' }}</td><td>{% if row.dealer.is_all_groups %}All Groups{% else %}{{ row.dealer.group.name }}{% endif %}</td><td><strong class="text-due">{{ row.due|floatformat:2 }}</strong></td>
+                    {% elif row_type == 'memo' %}
+                    <td>{{ row.memo }}</td><td>{{ row.date|date:'d M Y' }}</td><td>{{ row.amount|floatformat:2 }}</td><td>{{ row.status }}</td>
+                    {% elif row_type == 'payment' %}
+                    <td>{{ row.date|date:'d M Y' }}</td><td>{{ row.amount|floatformat:2 }}</td><td>{{ row.method }}</td><td>{{ row.reference|default:'-' }}</td>
+                    {% elif row_type == 'balance' %}
+                    <td><strong>{{ row.shop }}</strong></td><td><strong class="text-due">{{ row.due|floatformat:2 }}</strong></td>
+                    {% else %}
+                    <td>{% if row.date %}{{ row.date|date:'d M Y' }}{% else %}-{% endif %}</td><td>{{ row.type|default:'-' }}</td><td>{{ row.debit|default:'-' }}</td><td>{{ row.credit|default:'-' }}</td><td>{{ row.balance|default:'-' }}</td><td>{{ row.memo|default:'-' }}</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<script>
+(function () {
+    var form = document.getElementById("credit-chat-form");
+    var input = document.getElementById("credit-chat-query");
+    var answerCard = document.getElementById("credit-chat-answer");
+
+    function escapeHtml(value) {
+        return String(value == null ? "" : value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function formatValue(value) {
+        return value == null || value === "" ? "-" : escapeHtml(value);
+    }
+
+    function renderTable(payload) {
+        var rows = payload.rows || [];
+        if (!rows.length) return "";
+
+        var headers = [];
+        var body = [];
+        if (payload.row_type === "due") {
+            headers = ["Shop", "Contact", "Location", "Route", "Group", "Outstanding"];
+            rows.forEach(function (row) {
+                var dealer = row.dealer || {};
+                body.push("<tr><td><strong>" + escapeHtml(dealer.name) + "</strong></td><td>" + formatValue(dealer.phone) + "</td><td>" + formatValue(dealer.location) + "</td><td>" + formatValue(dealer.route) + "</td><td>" + formatValue(dealer.group) + "</td><td><strong class=\"text-due\">" + formatValue(row.due) + "</strong></td></tr>");
+            });
+        } else if (payload.row_type === "memo") {
+            headers = ["Memo", "Date", "Amount", "Status"];
+            rows.forEach(function (row) {
+                body.push("<tr><td>" + formatValue(row.memo) + "</td><td>" + formatValue(row.date) + "</td><td>" + formatValue(row.amount) + "</td><td>" + formatValue(row.status) + "</td></tr>");
+            });
+        } else if (payload.row_type === "payment") {
+            headers = ["Date", "Amount", "Method", "Reference"];
+            rows.forEach(function (row) {
+                body.push("<tr><td>" + formatValue(row.date) + "</td><td>" + formatValue(row.amount) + "</td><td>" + formatValue(row.method) + "</td><td>" + formatValue(row.reference) + "</td></tr>");
+            });
+        } else if (payload.row_type === "balance") {
+            headers = ["Shop", "Outstanding Balance"];
+            rows.forEach(function (row) {
+                body.push("<tr><td><strong>" + formatValue(row.shop) + "</strong></td><td><strong class=\"text-due\">" + formatValue(row.due) + "</strong></td></tr>");
+            });
+        } else {
+            headers = ["Date", "Transaction Type", "Debit", "Credit", "Running Balance", "Memo"];
+            rows.forEach(function (row) {
+                body.push("<tr><td>" + formatValue(row.date) + "</td><td>" + formatValue(row.type) + "</td><td>" + formatValue(row.debit) + "</td><td>" + formatValue(row.credit) + "</td><td>" + formatValue(row.balance) + "</td><td>" + formatValue(row.memo) + "</td></tr>");
+            });
+        }
+
+        return '<div class="table-scroll"><table class="data-table"><thead><tr>' +
+            headers.map(function (header) { return "<th>" + escapeHtml(header) + "</th>"; }).join("") +
+            "</tr></thead><tbody>" + body.join("") + "</tbody></table></div>";
+    }
+
+    async function runQuery(query) {
+        if (!query) return;
+        input.value = query;
+        var submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = "Getting answer...";
+        }
+        answerCard.style.display = "block";
+        answerCard.innerHTML = '<div class="section-heading"><div><p class="page-kicker">Assistant response</p><h2>Checking credit records...</h2></div></div>';
+
+        try {
+            var formData = new FormData();
+            formData.append("query", query);
+            var csrf = form.querySelector('input[name="csrfmiddlewaretoken"]');
+            var response = await fetch(form.action || window.location.href, {
+                method: "POST",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "X-CSRFToken": csrf ? csrf.value : ""
+                },
+                body: formData
+            });
+            if (!response.ok) throw new Error("The chatbot request failed.");
+            var payload = await response.json();
+            var pdfLinks = "";
+            if (payload.pdf_url) {
+                var downloadUrl = payload.download_url || payload.pdf_url;
+                pdfLinks = '<div class="product-form-actions" style="padding-bottom:0;"><a class="outline-button" href="' + escapeHtml(payload.pdf_url) + '" target="_blank">Preview PDF</a><a class="outline-button" href="' + escapeHtml(downloadUrl) + '" download>Download PDF</a></div>';
+            }
+            answerCard.innerHTML =
+                '<div class="section-heading"><div><p class="page-kicker">Assistant response</p><h2>' + escapeHtml(payload.answer) + "</h2></div></div>" +
+                renderTable(payload) + pdfLinks;
+        } catch (error) {
+            answerCard.innerHTML = '<div class="section-heading"><div><p class="page-kicker">Assistant response</p><h2>' + escapeHtml(error.message) + "</h2></div></div>";
+        } finally {
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = "Ask Assistant";
+            }
+        }
+    }
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        runQuery(input.value.trim());
+    });
+
+    document.querySelectorAll(".credit-suggestion").forEach(function (button) {
+        button.addEventListener("click", function () {
+            input.value = button.getAttribute("data-query");
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+        });
+    });
+})();
+</script>
+{% endblock %}

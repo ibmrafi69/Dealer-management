@@ -8,41 +8,502 @@
         <p class="setup-subtitle">{{ period_label }} - finalized invoices only</p>
     </div>
     <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'route-management' %}?next={% url 'daily-summary-page' %}">&#9881; Manage Routes</a>
         <a class="outline-button" href="{{ excel_export_url }}">{% if selected_date %}Download Excel{% else %}Export Excel{% endif %} &#8595;</a>
         {% if not selected_date %}<a class="dark-button" href="{{ pdf_export_url }}">Export PDF &#8595;</a><a class="outline-button" href="{{ invoices_pdf_export_url }}">Export Invoices PDF &#8595;</a>{% endif %}
     </div>
 </header>
 
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
 <form class="report-filter" method="get">
+    <label>Date (Optional)<input name="date" type="date" value="{{ selected_date|date:'Y-m-d' }}"></label>
     <label>Month<select name="month">{% for number, label in month_options %}<option value="{{ number }}"{% if number == selected_month %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label>Year<input name="year" type="number" value="{{ selected_year }}"></label>
     <label>Route<select name="route"><option value="">All routes</option>{% for route in routes %}<option value="{{ route.id }}"{% if selected_route_id == route.id|stringformat:'s' %} selected{% endif %}>{{ route.route_name }}</option>{% endfor %}</select></label>
     <button class="outline-button" type="submit">Apply filters</button>
+    {% if selected_date %}
+    <a class="outline-button" href="{% url 'daily-summary-page' %}?month={{ selected_month }}&year={{ selected_year }}{% if selected_route_id %}&route={{ selected_route_id }}{% endif %}">Clear Date (View Full Month)</a>
+    {% endif %}
 </form>
 
-<div class="metric-grid summary-metrics">
-    <div class="metric-card"><span>Total Orders</span><strong>{{ totals.orders }}</strong></div>
-    <div class="metric-card metric-primary"><span>Total sales</span><strong>{{ totals.sales|floatformat:2 }}</strong></div>
-    <div class="metric-card"><span>Total returns</span><strong>{{ totals.returns|floatformat:2 }}</strong></div>
-    <div class="metric-card"><span>Total damage</span><strong>{{ totals.damage|floatformat:2 }}</strong></div>
-    <div class="metric-card"><span>Total discount</span><strong>{{ totals.discount|floatformat:2 }}</strong></div>
-    <div class="metric-card"><span>Total expenses</span><strong>{{ totals.expenses|floatformat:2 }}</strong></div>
-    <div class="metric-card"><span>Total shortage</span><strong>{{ totals.shortage|floatformat:2 }}</strong></div>
-    <div class="metric-card"><span>Total net sales</span><strong>{{ totals.net|floatformat:2 }}</strong></div>
-</div>
+<section class="cumulative-section" style="margin: 18px 0 24px 0;">
+    <div class="cumulative-cards-grid">
+        <!-- Card 1: Gross Sales -->
+        <div class="cumulative-card card-sales">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Gross Sales</span>
+                <span class="route-pill" style="font-size: 11px;">{{ totals.orders }} Orders</span>
+            </div>
+            <div class="cumulative-card-value">৳ {{ totals.sales|floatformat:2 }}</div>
+            <div class="cumulative-card-sub">
+                <span>Net: <strong>৳{{ totals.net|floatformat:2 }}</strong></span>
+                <span>&bull; Dairy: <strong>৳{{ totals.dairy_sales|floatformat:2 }}</strong></span>
+            </div>
+        </div>
 
-<section class="table-panel">
-    <div class="section-heading"><h2>Cumulative Total</h2><span>All finalized invoices in the selected period</span></div>
-    <div class="table-scroll"><table class="data-table"><thead><tr><th>Total Sales</th><th>Total Returns</th><th>Total Damage</th><th>Total Discount</th><th>Total Expenses</th><th>Total Shortage</th><th>Total Net Sales</th></tr></thead><tbody><tr><td>{{ totals.sales|floatformat:2 }}</td><td>{{ totals.returns|floatformat:2 }}</td><td>{{ totals.damage|floatformat:2 }}</td><td>{{ totals.discount|floatformat:2 }}</td><td>{{ totals.expenses|floatformat:2 }}</td><td>{{ totals.shortage|floatformat:2 }}</td><td>{{ totals.net|floatformat:2 }}</td></tr></tbody></table></div>
+        <!-- Card 2: Total Profit (Commission) -->
+        <div class="cumulative-card card-profit">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Total Profit</span>
+                <span class="profit-rate-badge rate-dairy" style="background:#defbe6;color:#047857;">Commission</span>
+            </div>
+            <div class="cumulative-card-value">+৳ {{ totals.total_profit|floatformat:2 }}</div>
+            <div class="cumulative-card-sub">
+                <span>Dairy: <strong>+৳{{ totals.dairy_profit|floatformat:2 }}</strong></span>
+                <span>&bull; Non-Dairy: <strong>+৳{{ totals.nondairy_profit|floatformat:2 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Card 3: Final Profit (Profit - Daily Expenses) -->
+        <div class="cumulative-card card-profit" style="border-left-color: #059669; background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title" style="color: #047857;">Final Profit</span>
+                <span class="route-pill" style="font-size: 11px; background: #d1fae5; color: #065f46;">Net Profit</span>
+            </div>
+            <div class="cumulative-card-value" style="color: #047857;">
+                {% if totals.final_profit >= 0 %}+{% endif %}৳ {{ totals.final_profit|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Profit less Expenses: <strong>৳{{ totals.expenses|floatformat:2 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Card 4: Total Returns -->
+        <div class="cumulative-card card-returns">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Total Returns</span>
+                <span class="route-pill" style="font-size: 11px; background: #fef3c7; color: #92400e;">{{ totals.return_qty|floatformat:0 }} pcs</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                ৳ {{ totals.returns|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Market Returns</span>
+            </div>
+        </div>
+
+        <!-- Card 5: Total Damage -->
+        <div class="cumulative-card card-returns" style="border-left-color: #e11d48; background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title" style="color: #be123c;">Total Damage</span>
+                <span class="route-pill" style="font-size: 11px; background: #ffe4e6; color: #9f1239;">{{ totals.damage_qty|floatformat:0 }} pcs</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px; color: #be123c;">
+                ৳ {{ totals.damage|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Recorded Damage</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Collections & Settlement -->
+        <div class="cumulative-card card-settlement">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Collections &amp; Exp</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                ৳ {{ totals.cash|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Cash: <strong>৳{{ totals.cash|floatformat:2 }}</strong></span>
+                <span>&bull; Exp: <strong style="color:#b91c1c;">৳{{ totals.expenses|floatformat:2 }}</strong></span>
+                {% if totals.credit > 0.001 or totals.others > 0.001 %}
+                <span>&bull; Due/Other: <strong>৳{{ totals.credit|add:totals.others|floatformat:2 }}</strong></span>
+                {% endif %}
+                {% if totals.discount > 0.001 or totals.payment_discount > 0.001 %}
+                <span>&bull; Co. Disc: <strong style="color:#7c3aed;">৳{{ totals.discount|default:totals.payment_discount|floatformat:2 }}</strong></span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Card 5: Settlement Variance / Shortage -->
+        <div class="cumulative-card {% if totals.shortage > 0.001 %}card-variance-danger{% elif totals.shortage < -0.001 %}card-variance-success{% else %}card-variance-neutral{% endif %}">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Settlement Balance</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                {% if totals.shortage > 0.001 %}
+                    -৳ {{ totals.shortage|floatformat:2 }}
+                {% elif totals.shortage < -0.001 %}
+                    +৳ {{ totals.shortage|stringformat:".2f"|slice:"1:" }}
+                {% else %}
+                    ৳ 0.00
+                {% endif %}
+            </div>
+            <div class="cumulative-card-sub">
+                {% if totals.shortage > 0.001 %}
+                    <strong style="color:#dc2626;">Shortage in Collection</strong>
+                {% elif totals.shortage < -0.001 %}
+                    <strong style="color:#16a34a;">Surplus Cash Collected</strong>
+                {% else %}
+                    <strong style="color:#475569;">Balanced &amp; Reconciled</strong>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="table-panel profit-summary-panel">
+    <div class="section-heading">
+        <div>
+            <h2>Sales &amp; Profit Summary</h2>
+            <span>Enterprise product-line breakdown for the selected period</span>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table profit-summary-table">
+            <thead>
+                <tr>
+                    <th style="min-width: 180px;">Product Line</th>
+                    <th style="text-align: right; min-width: 140px;">Total Sales (Tk)</th>
+                    <th style="text-align: center; min-width: 120px;">Profit Rate (%)</th>
+                    <th style="text-align: right; min-width: 150px;">Total Profit (Tk)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Dairy Products</strong></td>
+                    <td class="numeric-cell">৳ {{ totals.dairy_sales|floatformat:2 }}</td>
+                    <td class="rate-cell"><span class="profit-rate-badge rate-dairy">2.5%</span></td>
+                    <td class="profit-cell">+৳ {{ totals.dairy_profit|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Non-Dairy Products</strong></td>
+                    <td class="numeric-cell">৳ {{ totals.nondairy_sales|floatformat:2 }}</td>
+                    <td class="rate-cell"><span class="profit-rate-badge rate-nondairy">{% if 'gold' in current_group.name|lower %}6.0%{% elif 'bd' in current_group.name|lower %}5.0% / 6.0%{% else %}5.0%{% endif %}</span></td>
+                    <td class="profit-cell">+৳ {{ totals.nondairy_profit|floatformat:2 }}</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th>TOTAL PROFIT</th>
+                    <th class="numeric-cell">৳ {{ totals.sales|floatformat:2 }}</th>
+                    <th class="rate-cell">-</th>
+                    <th class="profit-cell total-profit-val">+৳ {{ totals.total_profit|floatformat:2 }}</th>
+                </tr>
+                <tr style="background: #fff1f2;">
+                    <th colspan="3" style="text-align: right; color: #be123c; font-weight: 600;">Expenses Deduction</th>
+                    <th class="profit-cell" style="color: #be123c; font-weight: 700;">-৳ {{ totals.expenses|default:0|floatformat:2 }}</th>
+                </tr>
+                <tr style="background: #f0fdf4; border-top: 2px solid #10b981;">
+                    <th colspan="3" style="text-align: right; color: #047857; font-size: 15px; font-weight: 800;">FINAL PROFIT</th>
+                    <th class="profit-cell" style="color: #047857; font-size: 16px; font-weight: 800;">{% if totals.final_profit >= 0 %}+{% endif %}৳ {{ totals.final_profit|floatformat:2 }}</th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</section>
+
+<section class="records-panel">
+    <div class="records-header">
+        <div class="records-title-group">
+            <h2>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: #0f62fe;">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                Finalized Invoice Records
+            </h2>
+            <span>Complete audit history with net sales, collections, market returns, expenses, and shortages</span>
+        </div>
+        <span class="records-period-pill">{{ daily_records|length }} Invoices &bull; {{ period_label }}</span>
+    </div>
+
+    <div class="table-scroll" style="margin: 0; border: none; border-radius: 0;">
+        <table class="modern-records-table">
+            <thead>
+                <tr>
+                    <th style="min-width: 140px;">Invoice &amp; Date</th>
+                    <th style="min-width: 110px;">Route</th>
+                    <th style="min-width: 120px;">Sent &amp; Sold Qty</th>
+                    <th style="min-width: 120px;">Returns &amp; Damage</th>
+                    <th style="min-width: 120px; text-align: right;">Net Sale (Tk)</th>
+                    <th style="min-width: 150px;">Settlement Breakdown</th>
+                    <th style="min-width: 120px; text-align: right;">Total Profit (Tk)</th>
+                    <th style="min-width: 150px; text-align: center;">Settlement Balance</th>
+                    <th style="min-width: 90px; text-align: center;">Status</th>
+                    <th style="min-width: 80px; text-align: center;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in daily_records %}
+                <tr class="{% if row.shortage > 0.001 %}row-has-shortage{% elif row.shortage < -0.001 %}row-has-surplus{% endif %}">
+                    <!-- Invoice & Date -->
+                    <td>
+                        <div class="invoice-badge-cell">
+                            {% if row.shortage > 0.001 %}
+                                <a href="{% url 'sales-invoice-detail' row.id %}" class="invoice-link-badge invoice-badge-red" title="Market Shortage: {{ row.shortage|floatformat:2 }} Tk">
+                                    <span class="invoice-dot dot-red"></span>
+                                    <strong>{{ row.invoice }}</strong>
+                                </a>
+                            {% elif row.shortage < -0.001 %}
+                                <a href="{% url 'sales-invoice-detail' row.id %}" class="invoice-link-badge invoice-badge-green" title="Surplus Cash: +{{ row.shortage|stringformat:'.2f'|slice:'1:' }} Tk">
+                                    <span class="invoice-dot dot-green"></span>
+                                    <strong>{{ row.invoice }}</strong>
+                                </a>
+                            {% else %}
+                                <a href="{% url 'sales-invoice-detail' row.id %}" class="invoice-link-badge invoice-badge-neutral">
+                                    <strong>{{ row.invoice }}</strong>
+                                </a>
+                            {% endif %}
+                            <span class="invoice-date-sub">{{ row.date|date:'d M Y' }}</span>
+                        </div>
+                    </td>
+
+                    <!-- Route -->
+                    <td>
+                        <span class="route-pill">{{ row.route }}</span>
+                    </td>
+
+                    <!-- Dispatch & Sold -->
+                    <td>
+                        <div class="dispatch-stack">
+                            <span class="sent-label">Sent: <strong>{{ row.sent_pieces|floatformat:0 }}</strong> pcs</span>
+                            <span class="sold-label">Sold: <strong>{{ row.sale_pieces|floatformat:0 }}</strong> pcs</span>
+                        </div>
+                    </td>
+
+                    <!-- Returns & Damage -->
+                    <td>
+                        <div class="deduction-stack">
+                            {% if row.returns > 0.001 %}
+                                <span class="deduction-val">Ret: -৳{{ row.returns|floatformat:2 }} <small>({{ row.return_pieces|floatformat:0 }} pcs)</small></span>
+                            {% else %}
+                                <span class="deduction-none">Ret: ৳0.00</span>
+                            {% endif %}
+                            {% if row.damage > 0.001 %}
+                                <span class="deduction-val">Dmg: -৳{{ row.damage|floatformat:2 }} <small>({{ row.damage_pieces|floatformat:0 }} pcs)</small></span>
+                            {% else %}
+                                <span class="deduction-none">Dmg: ৳0.00</span>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <!-- Net Sale (Tk) -->
+                    <td style="text-align: right;">
+                        <span class="net-sale-bold">৳ {{ row.net|floatformat:2 }}</span>
+                        {% if row.returns > 0.001 or row.damage > 0.001 %}
+                            <br><small style="color: #64748b; font-size: 10.5px;">Gross: ৳{{ row.sales|floatformat:2 }}</small>
+                        {% endif %}
+                    </td>
+
+                    <!-- Settlement Breakdown -->
+                    <td>
+                        <div class="settlement-stack">
+                            <span class="settlement-cash">Cash: ৳{{ row.cash|floatformat:2 }}</span>
+                            {% if row.expenses > 0.001 %}
+                                <span class="settlement-exp">Exp: -৳{{ row.expenses|floatformat:2 }}</span>
+                            {% else %}
+                                <span class="deduction-none">Exp: ৳0.00</span>
+                            {% endif %}
+                            {% if row.credit > 0.001 or row.others > 0.001 %}
+                                <span class="settlement-other">Credit/Other: ৳{{ row.credit|add:row.others|floatformat:2 }}</span>
+                            {% endif %}
+                            {% if row.discount > 0.001 or row.payment_discount > 0.001 %}
+                                <span class="settlement-disc" style="color: #7c3aed; font-weight: 700;">Co. Disc: ৳{{ row.discount|default:row.payment_discount|floatformat:2 }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <!-- Profit (Tk) -->
+                    <td style="text-align: right;">
+                        <strong style="color: #047857; font-size: 13.5px; font-variant-numeric: tabular-nums;">+৳ {{ row.total_profit|floatformat:2 }}</strong>
+                    </td>
+
+                    <!-- Settlement Balance / Shortage -->
+                    <td style="text-align: center;">
+                        {% if row.shortage > 0.001 %}
+                            <span class="shortage-badge-modern badge-danger" title="Market Shortage">
+                                <span class="badge-dot dot-danger"></span>
+                                Shortage: ৳{{ row.shortage|floatformat:2 }}
+                            </span>
+                        {% elif row.shortage < -0.001 %}
+                            <span class="shortage-badge-modern badge-success" title="Extra Cash Collected">
+                                <span class="badge-dot dot-success"></span>
+                                Surplus: +৳{{ row.shortage|stringformat:".2f"|slice:"1:" }}
+                            </span>
+                        {% else %}
+                            <span class="shortage-badge-modern badge-neutral" title="Reconciled / Balanced">
+                                <span class="badge-dot dot-neutral"></span>
+                                Reconciled (0.00)
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <!-- Status -->
+                    <td style="text-align: center;">
+                        <span class="status-pill">{{ row.status|upper }}</span>
+                    </td>
+
+                    <!-- Action -->
+                    <td style="text-align: center;">
+                        <a class="action-pill-btn" href="{% url 'sales-invoice-detail' row.id %}" title="View full invoice &amp; settlement details">View</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="empty-state" style="padding: 36px 20px; text-align: center; color: #64748b;">
+                        No finalized invoices recorded for this period.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </section>
 
 <section class="table-panel">
-    <div class="section-heading"><div><h2>Finalized Invoice Records</h2><span>Read-only history. Quantity / pieces use the saved invoice CTN size.</span></div><span>{{ period_label }}</span></div>
-    <div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Invoice</th><th>Route</th><th>Sent<br>Qty / Pieces</th><th>Sale<br>Qty / Pieces</th><th>Return<br>Qty / Pieces</th><th>Damage<br>Qty / Pieces</th><th>Total Tk</th><th>Shortage</th><th>Status</th><th>Invoice check</th></tr></thead><tbody>{% for row in daily_records %}<tr><td>{{ row.date|date:'d M Y' }}</td><td><a href="{% url 'sales-invoice-detail' row.id %}"><strong>{{ row.invoice }}</strong></a></td><td>{{ row.route }}</td><td>{{ row.sent_quantity|floatformat:2 }} / {{ row.sent_pieces|floatformat:2 }}</td><td>{{ row.sale_quantity|floatformat:2 }} / {{ row.sale_pieces|floatformat:2 }}</td><td>{{ row.return_quantity|floatformat:2 }} / {{ row.return_pieces|floatformat:2 }}</td><td>{{ row.damage_quantity|floatformat:2 }} / {{ row.damage_pieces|floatformat:2 }}</td><td>{{ row.sales|floatformat:2 }}</td><td>{{ row.shortage|floatformat:2 }}</td><td><span class="status-pill">{{ row.status|upper }}</span></td><td><a class="outline-button" href="{% url 'sales-invoice-detail' row.id %}">View Invoice</a></td></tr>{% empty %}<tr><td colspan="11" class="empty-state">No finalized invoices recorded for this period.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="section-heading"><h2>Product-wise Sales</h2><span>Total sold quantity, pieces, value and profit for the selected period</span></div>
+    <div class="table-scroll"><table class="data-table"><thead><tr><th>Category</th><th>Product</th><th>Type</th><th>Sold qty</th><th>Sold pieces</th><th>Total sale (Tk)</th><th>Profit %</th><th>Profit (Tk)</th></tr></thead><tbody>{% for row in product_details %}<tr><td>{{ row.category }}</td><td><strong>{{ row.name }}</strong></td><td><span class="product-type-badge {% if row.is_dairy %}dairy{% else %}nondairy{% endif %}">{% if row.is_dairy %}Dairy{% else %}Non-Dairy{% endif %}</span></td><td>{{ row.sale|floatformat:2 }}</td><td>{{ row.pieces|floatformat:2 }}</td><td>{{ row.value|floatformat:2 }}</td><td>{{ row.profit_pct }}%</td><td><strong style="color: #059669;">+৳{{ row.profit|floatformat:2 }}</strong></td></tr>{% empty %}<tr><td colspan="8" class="empty-state">No product lines recorded for this period.</td></tr>{% endfor %}</tbody></table></div>
 </section>
 
-<section class="table-panel">
-    <div class="section-heading"><h2>Product-wise Sales</h2><span>Total sold quantity, pieces and value for the selected period</span></div>
-    <div class="table-scroll"><table class="data-table"><thead><tr><th>Category</th><th>Product</th><th>Sold qty</th><th>Sold pieces</th><th>Total sale (Tk)</th></tr></thead><tbody>{% for row in product_details %}<tr><td>{{ row.category }}</td><td>{{ row.name }}</td><td>{{ row.sale|floatformat:2 }}</td><td>{{ row.pieces|floatformat:2 }}</td><td>{{ row.value|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="5" class="empty-state">No product lines recorded for this period.</td></tr>{% endfor %}</tbody></table></div>
+<!-- Danger Zone: Reset Monthly Sales -->
+<section class="danger-zone-card">
+    <div class="danger-zone-info">
+        <h4>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Danger Zone &bull; Reset Monthly Sales</span>
+        </h4>
+        <p>Permanently delete all sales invoices, line items, cash denominations, and reconciliations in the active group. Requires typed confirmation.</p>
+    </div>
+    <button type="button" class="danger-button reset-trigger-btn" id="reset-sales-btn" title="Reset all sales data for this group">
+        <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"></path>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            <line x1="10" y1="11" x2="10" y2="17"></line>
+            <line x1="14" y1="11" x2="14" y2="17"></line>
+        </svg>
+        <span>Reset Monthly Sales</span>
+    </button>
 </section>
+
+<dialog id="reset-sales-dialog" class="stock-dialog" aria-labelledby="reset-sales-title" aria-describedby="reset-sales-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="reset-sales-title" class="stock-dialog-title">Reset All Monthly Sales?</h2>
+        </div>
+        <p id="reset-sales-desc" class="stock-dialog-message">
+            This action will permanently delete all sales invoices, line items, cash denominations, and daily reconciliations in the currently active business group.
+        </p>
+        <form method="post" action="{% url 'sales-reset' %}" id="reset-sales-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="reset-sales-input" class="stock-dialog-input-label">To confirm this action, type YES in the box below.</label>
+                <input
+                    type="text"
+                    id="reset-sales-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="reset-sales-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button stock-dialog-confirm" id="reset-sales-confirm" disabled>
+                    <span class="btn-text">Reset All Sales</span>
+                    <span class="btn-spinner" hidden aria-hidden="true"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const triggerBtn = document.getElementById("reset-sales-btn");
+    const dialog = document.getElementById("reset-sales-dialog");
+    const cancelBtn = document.getElementById("reset-sales-cancel");
+    const confirmBtn = document.getElementById("reset-sales-confirm");
+    const confirmInput = document.getElementById("reset-sales-input");
+    const form = document.getElementById("reset-sales-form");
+
+    if (!triggerBtn || !dialog || !cancelBtn || !confirmBtn || !form || !confirmInput) return;
+
+    const updateConfirmState = () => {
+        confirmBtn.disabled = confirmInput.value.trim() !== "YES";
+    };
+
+    const resetState = () => {
+        confirmInput.value = "";
+        confirmBtn.disabled = true;
+    };
+
+    const openDialog = () => {
+        resetState();
+        if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute("open", "");
+        }
+        setTimeout(() => confirmInput.focus(), 50);
+    };
+
+    const closeDialog = () => {
+        if (typeof dialog.close === "function") {
+            dialog.close();
+        } else {
+            dialog.removeAttribute("open");
+        }
+        resetState();
+    };
+
+    triggerBtn.addEventListener("click", openDialog);
+    cancelBtn.addEventListener("click", closeDialog);
+    confirmInput.addEventListener("input", updateConfirmState);
+    confirmInput.addEventListener("keyup", updateConfirmState);
+    confirmInput.addEventListener("change", updateConfirmState);
+
+    dialog.addEventListener("close", resetState);
+    dialog.addEventListener("cancel", resetState);
+    dialog.addEventListener("click", (e) => {
+        const rect = dialog.getBoundingClientRect();
+        if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+            rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+            closeDialog();
+        }
+    });
+
+    let isSubmitting = false;
+    form.addEventListener("submit", (e) => {
+        if (confirmInput.value.trim() !== "YES") {
+            e.preventDefault();
+            confirmBtn.disabled = true;
+            return false;
+        }
+        if (isSubmitting) {
+            e.preventDefault();
+            return false;
+        }
+        isSubmitting = true;
+        confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+        confirmInput.disabled = true;
+        const btnText = confirmBtn.querySelector(".btn-text");
+        if (btnText) btnText.textContent = "Clearing sales...";
+    });
+})();
+</script>
 {% endblock %}

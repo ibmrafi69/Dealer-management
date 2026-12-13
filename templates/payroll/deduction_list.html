@@ -1,0 +1,112 @@
+{% extends "base_app.html" %}
+{% block title %}Salary Deductions | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">SALARY WITHHOLDINGS</p>
+        <h1>Itemized Salary Deductions</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="dark-button" href="{% url 'payroll:deduction-create' %}">+ Add Deduction</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<!-- Summary KPI Card -->
+<div class="metric-grid summary-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px;">
+    <div class="metric-card">
+        <span>Total Deduction Entries</span>
+        <strong>{{ count }}</strong>
+    </div>
+    <div class="metric-card metric-primary">
+        <span>Total Deducted Volume</span>
+        <strong style="color: var(--danger, #da1e28);">৳{{ total_amount|floatformat:2 }}</strong>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="report-filter" style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+    <div style="flex: 2; min-width: 160px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Search Reason / Staff</label>
+        <input name="q" value="{{ query }}" placeholder="Reason or staff name..." class="form-input" style="width: 100%; padding: 6px 10px;">
+    </div>
+
+    <div style="flex: 1; min-width: 140px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Staff</label>
+        <select name="employee_id" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="">All Staff</option>
+            {% for e in all_employees %}
+            <option value="{{ e.id }}" {% if emp_id == e.id|stringformat:"i" %}selected{% endif %}>{{ e.name }} ({{ e.employee_id }})</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 110px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Month</label>
+        <input name="month" value="{{ month }}" placeholder="YYYY-MM" class="form-input" style="width: 100%; padding: 6px 10px;">
+    </div>
+
+    <div>
+        <button type="submit" class="dark-button" style="padding: 7px 14px;">Filter</button>
+        <a href="{% url 'payroll:deduction-list' %}" class="outline-button" style="padding: 7px 10px;">Reset</a>
+    </div>
+</form>
+
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; overflow: hidden; margin-bottom: 24px;">
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background: var(--surface-muted, #f1f3f5); text-align: left; color: var(--ink-muted); border-bottom: 1px solid var(--line, #e0e0e0);">
+                    <th style="padding: 10px 12px;">Date</th>
+                    <th style="padding: 10px 12px;">Employee</th>
+                    <th style="padding: 10px 12px;">Deducted from Month</th>
+                    <th style="padding: 10px 12px;">Reason / Particulars</th>
+                    <th style="padding: 10px 12px; text-align: right;">Amount (৳)</th>
+                    <th style="padding: 10px 12px; text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in deductions %}
+                <tr style="border-bottom: 1px solid var(--line-subtle, #ebebeb);">
+                    <td style="padding: 10px 12px; color: var(--ink-muted);">{{ d.deduction_date }}</td>
+                    <td style="padding: 10px 12px;">
+                        <a href="{% url 'payroll:employee-detail' d.employee_id %}" style="font-weight: 600; color: var(--primary, #0f62fe);">
+                            {{ d.employee.name }}
+                        </a>
+                        <div style="font-size: 11px; color: var(--ink-subtle);">{{ d.employee.employee_id }} &bull; {{ d.employee.designation }}</div>
+                    </td>
+                    <td style="padding: 10px 12px; font-weight: 600;">{{ d.salary_month }}</td>
+                    <td style="padding: 10px 12px; color: var(--ink);">{{ d.reason }}</td>
+                    <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: var(--danger, #da1e28);">
+                        -৳{{ d.amount|floatformat:2 }}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: center;">
+                        <form method="post" action="{% url 'payroll:deduction-delete' d.id %}" style="display: inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="danger-button" style="font-size: 11px; padding: 2px 6px;" onclick="return confirm('Remove this deduction? Remaining salary will be recalculated automatically.');">
+                                Delete
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="padding: 24px; text-align: center; color: var(--ink-subtle);">
+                        No deductions recorded.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

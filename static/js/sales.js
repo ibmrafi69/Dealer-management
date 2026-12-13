@@ -9,35 +9,133 @@
     const invoicePreview = document.querySelector('#invoice-number-preview');
     const routeInput = document.querySelector('#route-name');
     const routeDayInput = document.querySelector('#route-day');
-    const suggestion = document.querySelector('#route-suggestion');
-    const routeSuggestions = document.querySelector('#route-suggestions');
-    if (dateInput && routeInput && routeDayInput && suggestion && routeSuggestions) {
-        const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        const showExpectedRoute = (weekday) => {
-            routeDayInput.value = weekday || '';
-            const route = weekday && routeSuggestions.querySelector(`[data-weekday="${weekday}"]`);
-            suggestion.hidden = !route;
-            if (!route) return;
+    const pendingHeaderLink = document.querySelector('#header-pending-link');
+    const finalizedHeaderLink = document.querySelector('#header-finalized-link');
+    const dayInvoicesPanel = document.querySelector('#day-invoices-panel');
+    const dayInvoicesList = document.querySelector('#day-invoices-list');
+    const invoicesDateDisplay = document.querySelector('#invoices-date-display');
+    const invoicesDayDisplay = document.querySelector('#invoices-day-display');
+    const badgePendingCount = document.querySelector('#badge-pending-count');
+    const badgeFinalizedCount = document.querySelector('#badge-finalized-count');
 
-            routeInput.value = route.dataset.route;
-            suggestion.querySelector('#expected-route-name').textContent = route.dataset.route;
-            let weekdayElement = suggestion.querySelector('#expected-route-weekday');
-            if (!weekdayElement) {
-                weekdayElement = document.createElement('span');
-                suggestion.append(' (', weekdayElement, ')');
+    const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    const renderInvoicesForDay = (data) => {
+        if (!dayInvoicesPanel || !dayInvoicesList) return;
+        if (invoicesDateDisplay) invoicesDateDisplay.textContent = data.date_display || (dateInput ? dateInput.value : '');
+        if (invoicesDayDisplay) invoicesDayDisplay.textContent = data.weekday || (routeDayInput ? routeDayInput.value : '');
+
+        if (pendingHeaderLink) {
+            pendingHeaderLink.href = `/daily-sales/pending/?date=${encodeURIComponent(data.date_iso || dateInput.value)}`;
+            pendingHeaderLink.textContent = data.pending_count ? `Pending (${data.pending_count})` : 'Pending';
+        }
+        if (finalizedHeaderLink) {
+            finalizedHeaderLink.href = `/sales/summary/${encodeURIComponent(data.date_iso || dateInput.value)}/`;
+            finalizedHeaderLink.textContent = data.finalized_count ? `Finalized Invoices (${data.finalized_count})` : 'Finalized Invoices';
+        }
+
+        if (badgePendingCount) {
+            badgePendingCount.textContent = `${data.pending_count} Pending`;
+            badgePendingCount.style.display = data.pending_count ? 'inline-flex' : 'none';
+        }
+        if (badgeFinalizedCount) {
+            badgeFinalizedCount.textContent = `${data.finalized_count} Finalized`;
+            badgeFinalizedCount.style.display = data.finalized_count ? 'inline-flex' : 'none';
+        }
+
+        if (!data.invoices || data.invoices.length === 0) {
+            dayInvoicesList.innerHTML = '';
+            dayInvoicesPanel.style.display = 'none';
+            return;
+        }
+
+        dayInvoicesPanel.style.display = 'block';
+        dayInvoicesList.innerHTML = data.invoices.map(inv => {
+            const isPending = inv.status === 'PENDING';
+            const cardBg = isPending ? '#fffdf5' : '#f0fdf4';
+            const cardBorder = isPending ? '#fed27a' : '#bbf7d0';
+            const statusClass = isPending ? 'pending' : 'active';
+            const actionButtons = isPending
+                ? `<a href="${inv.edit_url}" class="dark-button" style="padding: 5px 12px; font-size: 12px;">Open &amp; Complete &rarr;</a>`
+                : `<a href="${inv.detail_url}" class="outline-button" style="padding: 5px 10px; font-size: 12px;">View Details</a>
+                   <a href="${inv.edit_url}" class="outline-button" style="padding: 5px 10px; font-size: 12px;" title="Adjust invoice">Edit</a>
+                   <a href="${inv.pdf_url}" class="outline-button" style="padding: 5px 10px; font-size: 12px;" target="_blank">PDF</a>`;
+
+            const shortageVal = Number(inv.shortage || 0);
+            const shortageDisplay = (shortageVal > 0.001)
+                ? `<span style="font-size: 13px; color: #dc2626;">Shortage: <strong>-৳ ${shortageVal.toFixed(2)}</strong></span>`
+                : '';
+
+            return `
+                <div class="day-invoice-card" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: ${cardBg}; border: 1px solid ${cardBorder}; border-radius: 8px; flex-wrap: wrap; gap: 10px;">
+                  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <span class="invoice-link-badge ${shortageVal > 0.001 ? 'invoice-badge-red' : 'invoice-badge-neutral'}">
+                      <strong>${inv.invoice_number}</strong>
+                    </span>
+                    <span style="font-size: 13px; font-weight: 600; color: #334155;">${inv.route} (${inv.route_day})</span>
+                    <span class="status-pill ${statusClass}">${inv.status_display}</span>
+                    <span style="font-size: 13px; color: #475569;">Net Sale: <strong>৳ ${Number(inv.net_sale).toFixed(2)}</strong></span>
+                    <span style="font-size: 13px; color: #047857;">Profit: <strong>+৳ ${Number(inv.total_profit).toFixed(2)}</strong></span>
+                    ${shortageDisplay}
+                  </div>
+                  <div style="display: flex; gap: 8px; align-items: center;">
+                    ${actionButtons}
+                  </div>
+                </div>
+            `;
+        }).join('');
+    };
+
+    const fetchDayStatus = async () => {
+        if (!dateInput || !dateInput.value) return;
+        try {
+            const previewUrl = dateInput.dataset.previewUrl || '/sales/invoice-preview/';
+            const response = await fetch(`${previewUrl}?date=${encodeURIComponent(dateInput.value)}`);
+            if (response.ok) {
+                const data = await response.json();
+                if (invoicePreview && data.invoice_number) {
+                    invoicePreview.value = data.invoice_number;
+                }
+                renderInvoicesForDay(data);
             }
-            weekdayElement.textContent = weekday;
-        };
-        const weekdayForDate = () => dateInput.value ? weekdays[new Date(`${dateInput.value}T00:00:00`).getDay()] : null;
+        } catch (e) {
+            console.error('Failed to fetch day invoices', e);
+        }
+    };
 
-        dateInput.addEventListener('change', () => showExpectedRoute(weekdayForDate()));
-        showExpectedRoute(weekdayForDate());
-    }
-    if (dateInput && invoicePreview) {
-        dateInput.addEventListener('change', async () => {
+    if (dateInput) {
+        const updateDay = () => {
             if (!dateInput.value) return;
-            const response = await fetch(`${dateInput.dataset.previewUrl}?date=${encodeURIComponent(dateInput.value)}`);
-            if (response.ok) invoicePreview.value = (await response.json()).invoice_number;
+            const dayName = weekdays[new Date(`${dateInput.value}T00:00:00`).getDay()];
+            if (routeDayInput) {
+                routeDayInput.value = dayName || '';
+            }
+        };
+        dateInput.addEventListener('change', () => {
+            updateDay();
+            fetchDayStatus();
+        });
+        updateDay();
+    }
+
+    if (routeInput && routeDayInput) {
+        routeInput.addEventListener('change', () => {
+            const selectedOpt = routeInput.options[routeInput.selectedIndex];
+            const routeWeekday = selectedOpt ? selectedOpt.dataset.weekday : '';
+            if (routeWeekday) {
+                routeDayInput.value = routeWeekday;
+            }
+        });
+        routeDayInput.addEventListener('change', () => {
+            const selectedDay = routeDayInput.value;
+            if (selectedDay) {
+                for (let i = 0; i < routeInput.options.length; i++) {
+                    if (routeInput.options[i].dataset.weekday === selectedDay) {
+                        routeInput.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
         });
     }
 
@@ -53,74 +151,434 @@
         if (!option.dataset.stockLabel) option.dataset.stockLabel = option.textContent;
         option.textContent = `${option.dataset.stockLabel} [${option.dataset.available || 0} ${unitForOption(option)}]`;
     };
-    optionTemplate.content.querySelectorAll('option').forEach(showAvailableStock);
+    const templateOptions = (optionTemplate.content ? optionTemplate.content : optionTemplate).querySelectorAll('option');
+    templateOptions.forEach(showAvailableStock);
     rows.querySelectorAll('option[data-available]').forEach(showAvailableStock);
 
-    const number = (value) => Number.parseFloat(value) || 0;
-    const money = (value) => number(value).toFixed(2);
+    // Prepare a pristine row template from the initial server-rendered row
+    const firstRow = rows.querySelector('.sales-row');
+    const rowTemplate = firstRow ? firstRow.cloneNode(true) : null;
+    if (rowTemplate) {
+        rowTemplate.classList.remove('active-row', 'active-entry-row');
+        rowTemplate.removeAttribute('data-bound');
+        rowTemplate.removeAttribute('data-bound-code-input');
+        const codeInput = rowTemplate.querySelector('.product-code-input');
+        if (codeInput) {
+            codeInput.value = '';
+            codeInput.className = 'product-code-input';
+        }
+        const select = rowTemplate.querySelector('.product-select');
+        if (select) {
+            select.value = '';
+            select.selectedIndex = 0;
+        }
+        rowTemplate.querySelectorAll('input:not(.product-code-input)').forEach((input) => {
+            input.value = '0';
+        });
+        rowTemplate.querySelectorAll('.calc').forEach((cell) => {
+            cell.textContent = cell.classList.contains('category-cell') || cell.classList.contains('ctn-cell') || cell.classList.contains('dealer-price') || cell.classList.contains('trade-price') || cell.classList.contains('foc-price') || cell.classList.contains('sale-price') ? '-' : '0.00';
+        });
+    }
+
+    const cleanNumber = (value) => {
+        if (value === null || value === undefined) return 0;
+        if (typeof value === 'number') return isNaN(value) ? 0 : value;
+        const str = String(value).replace(/[^0-9.-]/g, '');
+        const parsed = Number.parseFloat(str);
+        return isNaN(parsed) ? 0 : parsed;
+    };
+    const number = cleanNumber;
+    const money = (value) => cleanNumber(value).toFixed(2);
 
     function updateTotals() {
-        const totals = { orderQty: 0, returnQty: 0, returnValue: 0, saleQty: 0, sale: 0, damageQty: 0, damage: 0, freeQty: 0, free: 0, order: 0 };
+        const totals = { orderQty: 0, returnQty: 0, returnValue: 0, saleQty: 0, sale: 0, damageQty: 0, damage: 0, freeQty: 0, order: 0 };
+        let totalProfit = 0;
+        let dairySales = 0;
+        let dairyProfit = 0;
+        let nondairySales = 0;
+        let nondairyProfit = 0;
+
         rows.querySelectorAll('.sales-row').forEach((row) => {
-            totals.orderQty += number(row.querySelector('.order').value);
-            totals.returnQty += number(row.querySelector('.returned').value);
-            totals.returnValue += number(row.querySelector('.return-value').textContent);
-            totals.saleQty += number(row.querySelector('.sale-quantity').textContent);
-            totals.damageQty += number(row.querySelector('.damage').value);
-            totals.damage += number(row.querySelector('.damage-value').textContent);
-            totals.freeQty += number(row.querySelector('.free-product').value);
-            totals.free += number(row.querySelector('.free-product-value').textContent);
-            totals.order += number(row.querySelector('.order-value').textContent);
-            totals.sale += number(row.querySelector('.sale-value-total').textContent);
+            totals.orderQty += cleanNumber(row.querySelector('.order')?.value);
+            totals.returnQty += cleanNumber(row.querySelector('.returned')?.value);
+            totals.returnValue += cleanNumber(row.querySelector('.return-value')?.textContent);
+            totals.saleQty += cleanNumber(row.querySelector('.sale-quantity')?.textContent);
+            totals.damageQty += cleanNumber(row.querySelector('.damage')?.value);
+            totals.damage += cleanNumber(row.querySelector('.damage-value')?.textContent);
+            totals.freeQty += cleanNumber(row.querySelector('.free-product')?.value);
+            totals.order += cleanNumber(row.querySelector('.order-value')?.textContent);
+
+            const sVal = row.dataset.saleValue !== undefined ? cleanNumber(row.dataset.saleValue) : cleanNumber(row.querySelector('.sale-value-total')?.textContent);
+            totals.sale += sVal;
+
+            const pVal = row.dataset.lineProfit !== undefined ? cleanNumber(row.dataset.lineProfit) : cleanNumber(row.querySelector('.line-profit')?.textContent);
+            totalProfit += pVal;
+
+            const isDairy = row.dataset.isDairy === '1' || row.getAttribute('data-is-dairy') === '1';
+            if (isDairy) {
+                dairySales += sVal;
+                dairyProfit += pVal;
+            } else {
+                nondairySales += sVal;
+                nondairyProfit += pVal;
+            }
         });
-        const mappings = { 'total-order-qty': totals.orderQty, 'total-return-qty': totals.returnQty, 'total-return-value': totals.returnValue, 'total-sale-qty': totals.saleQty, 'total-sale': totals.sale, 'total-damage-qty': totals.damageQty, 'total-damage': totals.damage, 'total-free-qty': totals.freeQty, 'total-free': totals.free, 'total-order': totals.order };
-        Object.entries(mappings).forEach(([id, value]) => { document.getElementById(id).textContent = money(value); });
-        const grandTotal = totals.sale;
-        document.getElementById('grand-total').textContent = money(grandTotal);
-        const payment = (name) => number(document.querySelector(`[name="${name}"]`)?.value);
-        document.getElementById('shortage').textContent = money(grandTotal - payment('cash') - payment('expenses') - payment('credit') - payment('payment_discount') - payment('others'));
+        const mappings = { 'total-order-qty': totals.orderQty, 'total-return-qty': totals.returnQty, 'total-return-value': totals.returnValue, 'total-sale-qty': totals.saleQty, 'total-sale': totals.sale, 'total-damage-qty': totals.damageQty, 'total-damage': totals.damage, 'total-free-qty': totals.freeQty, 'total-order': totals.order };
+        Object.entries(mappings).forEach(([id, value]) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = money(value);
+        });
+        const totalProfitEl = document.getElementById('total-profit');
+        if (totalProfitEl) totalProfitEl.textContent = money(totalProfit);
+
+        const summaryDairySales = document.getElementById('summary-dairy-sales');
+        if (summaryDairySales) summaryDairySales.textContent = '৳ ' + money(dairySales);
+        const summaryDairyProfit = document.getElementById('summary-dairy-profit');
+        if (summaryDairyProfit) summaryDairyProfit.textContent = (dairyProfit >= 0 ? '+৳ ' : '-৳ ') + money(Math.abs(dairyProfit));
+
+        const summaryNondairySales = document.getElementById('summary-nondairy-sales');
+        if (summaryNondairySales) summaryNondairySales.textContent = '৳ ' + money(nondairySales);
+        const summaryNondairyProfit = document.getElementById('summary-nondairy-profit');
+        if (summaryNondairyProfit) summaryNondairyProfit.textContent = (nondairyProfit >= 0 ? '+৳ ' : '-৳ ') + money(Math.abs(nondairyProfit));
+
+        const summaryOverallSales = document.getElementById('summary-overall-sales');
+        if (summaryOverallSales) summaryOverallSales.textContent = '৳ ' + money(totals.sale);
+        const summaryOverallProfit = document.getElementById('summary-overall-profit');
+        if (summaryOverallProfit) summaryOverallProfit.textContent = (totalProfit >= 0 ? '+৳ ' : '-৳ ') + money(Math.abs(totalProfit));
+
+        const expenses = cleanNumber(document.querySelector('[name="expenses"]')?.value);
+        const summaryProfitExpenses = document.getElementById('summary-profit-expenses');
+        if (summaryProfitExpenses) {
+            summaryProfitExpenses.textContent = '-৳ ' + money(expenses);
+        }
+        const finalProfit = totalProfit - expenses;
+        const summaryFinalProfit = document.getElementById('summary-final-profit');
+        if (summaryFinalProfit) {
+            if (finalProfit >= 0) {
+                summaryFinalProfit.textContent = '+৳ ' + money(finalProfit);
+                summaryFinalProfit.style.color = '#047857';
+            } else {
+                summaryFinalProfit.textContent = '-৳ ' + money(Math.abs(finalProfit));
+                summaryFinalProfit.style.color = '#be123c';
+            }
+        }
+
+        const summaryDairyRate = document.getElementById('summary-dairy-rate');
+        if (summaryDairyRate) summaryDairyRate.textContent = '2.5%';
+
+        const summaryNondairyRate = document.getElementById('summary-nondairy-rate');
+        if (summaryNondairyRate) {
+            if (nondairySales > 0.001) {
+                summaryNondairyRate.textContent = ((nondairyProfit / nondairySales) * 100).toFixed(1) + '%';
+            } else {
+                const bodyGroup = (document.body.dataset.group || '').toLowerCase();
+                summaryNondairyRate.textContent = bodyGroup.includes('gold') ? '6.0%' : '5.0%';
+            }
+        }
+
+        const grossSale = totals.sale;
+        const payment = (name) => cleanNumber(document.querySelector(`[name="${name}"]`)?.value);
+        const discount = payment('payment_discount');
+        const netSale = grossSale - discount;
+        const grandTotalEl = document.getElementById('grand-total');
+        if (grandTotalEl) grandTotalEl.textContent = money(netSale);
+        const shortage = netSale - payment('cash') - payment('expenses') - payment('credit') - payment('others');
+        const shortageEl = document.getElementById('shortage');
+        if (shortageEl) {
+            const shortageWrap = shortageEl.closest('.recon-output');
+            const labelSpan = shortageWrap ? shortageWrap.querySelector('span') : null;
+            if (shortageWrap) {
+                shortageWrap.classList.remove('warning', 'shortage-danger', 'shortage-surplus');
+            }
+            if (shortage > 0.001) {
+                shortageEl.textContent = money(shortage);
+                if (labelSpan) labelSpan.textContent = 'Shortage';
+                if (shortageWrap) shortageWrap.classList.add('shortage-danger');
+            } else if (shortage < -0.001) {
+                const surplusAmount = Math.abs(shortage);
+                shortageEl.textContent = '+' + money(surplusAmount);
+                if (labelSpan) labelSpan.textContent = 'Surplus Cash';
+                if (shortageWrap) shortageWrap.classList.add('shortage-surplus');
+            } else {
+                shortageEl.textContent = '0.00';
+                if (labelSpan) labelSpan.textContent = 'Balanced / Reconciled';
+                if (shortageWrap) shortageWrap.classList.add('warning');
+            }
+        }
     }
 
     function updateRow(row) {
-        const option = row.querySelector('.product-select').selectedOptions[0];
-        const hasProduct = option && option.value;
-        const ctn = hasProduct ? number(option.dataset.ctn) : 0;
+        if (!row) return;
+        const select = row.querySelector('.product-select');
+        const option = select ? (select.selectedOptions ? select.selectedOptions[0] : (select.options[select.selectedIndex] || null)) : null;
+        const hasProduct = Boolean(option && option.value);
+        const ctn = hasProduct ? (cleanNumber(option.getAttribute('data-ctn') || option.dataset?.ctn) || 1) : 1;
         const unit = hasProduct ? unitForOption(option) : '-';
-        const available = hasProduct ? number(option.dataset.available) : 0;
-        const dealer = hasProduct ? number(option.dataset.dealer) : 0;
-        const trade = hasProduct ? number(option.dataset.trade) : 0;
-        const foc = hasProduct ? number(option.dataset.foc) : 0;
-        const sale = hasProduct ? number(option.dataset.sale) || trade : 0;
-        row.querySelector('.category-cell').textContent = hasProduct ? option.dataset.category : '-';
-        row.querySelector('.ctn-cell').textContent = hasProduct ? ctn : '-';
+        const available = hasProduct ? cleanNumber(option.getAttribute('data-available') || option.dataset?.available) : 0;
+        const dealer = hasProduct ? cleanNumber(option.getAttribute('data-dealer') || option.dataset?.dealer) : 0;
+        const trade = hasProduct ? cleanNumber(option.getAttribute('data-trade') || option.dataset?.trade) : 0;
+        const rawSale = hasProduct ? cleanNumber(option.getAttribute('data-sale') || option.dataset?.sale) : 0;
+        const sale = (rawSale > 0) ? rawSale : ((trade > 0) ? trade : dealer);
+        const piecePrice = unit.toUpperCase() === 'CTN' ? sale / (ctn || 1) : sale;
+        const catCell = row.querySelector('.category-cell');
+        if (catCell) catCell.textContent = hasProduct ? (option.getAttribute('data-category') || option.dataset?.category || '-') : '-';
+        const ctnCell = row.querySelector('.ctn-cell');
+        if (ctnCell) ctnCell.textContent = hasProduct ? ctn : '-';
         const selectedUnit = document.querySelector('#selected-product-unit');
         if (selectedUnit) selectedUnit.textContent = unit;
-        row.querySelector('.dealer-price').textContent = hasProduct ? money(dealer) : '-';
-        row.querySelector('.trade-price').textContent = hasProduct ? money(trade) : '-';
-        row.querySelector('.foc-price').textContent = hasProduct ? money(foc) : '-';
-        row.querySelector('.sale-price').textContent = hasProduct ? money(sale) : '-';
-        const order = number(row.querySelector('.order').value);
-        const returned = number(row.querySelector('.returned').value);
-        const damage = number(row.querySelector('.damage').value);
-        const free = number(row.querySelector('.free-product').value);
-        const saleQuantity = order - returned - damage;
-        row.classList.toggle('row-invalid', returned + damage > order);
-        row.classList.toggle('stock-short', hasProduct && order > available);
-        row.querySelector('.sale-quantity').textContent = money(saleQuantity);
-        row.querySelector('.damage-value').textContent = money(damage * sale);
-        row.querySelector('.free-product-value').textContent = money(free * sale);
-        row.querySelector('.order-value').textContent = money(order * sale);
-        row.querySelector('.return-value').textContent = money(returned * sale);
-        row.querySelector('.sale-value-total').textContent = money(saleQuantity * sale);
+        const dealerCell = row.querySelector('.dealer-price');
+        if (dealerCell) dealerCell.textContent = (hasProduct && dealer > 0) ? money(dealer) : (hasProduct ? '0.00' : '-');
+        const saleCell = row.querySelector('.sale-price');
+        if (saleCell) saleCell.textContent = (hasProduct && sale > 0) ? money(sale) : (hasProduct && dealer > 0 ? money(dealer) : '-');
+        const isCtn = unit.toUpperCase() === 'CTN';
+        const order = cleanNumber(row.querySelector('.order')?.value);
+        const returned = cleanNumber(row.querySelector('.returned')?.value);
+        const damage = cleanNumber(row.querySelector('.damage')?.value);
+        const free = cleanNumber(row.querySelector('.free-product')?.value);
+        const damageInCtn = isCtn ? damage / (ctn || 1) : damage;
+        const saleQuantity = order - returned - damageInCtn;
+        // Total stock leaving godown = order (in pieces) + free product (in pieces)
+        const orderPieces = isCtn ? (order * (ctn || 1)) : order;
+        const totalPiecesNeeded = orderPieces + free;
+        row.classList.toggle('stock-short', hasProduct && totalPiecesNeeded > available);
+        const saleQtyCell = row.querySelector('.sale-quantity');
+        if (saleQtyCell) saleQtyCell.textContent = money(saleQuantity);
+        const damageValue = damage * piecePrice;
+        const orderValue = order * sale;
+        const returnValue = returned * sale;
+        const saleValueTotal = isCtn ? (orderValue - returnValue - damageValue) : (saleQuantity * sale);
+
+        const catName = hasProduct ? String(option.getAttribute('data-category') || option.dataset?.category || '').toLowerCase() : '';
+        const isDairy = hasProduct && (
+            option.getAttribute('data-is-dairy') === '1' ||
+            (option.dataset && option.dataset.isDairy === '1') ||
+            catName.includes('dairy')
+        );
+
+        let profitPct = hasProduct ? cleanNumber(option.getAttribute('data-profit-pct') || (option.dataset && option.dataset.profitPct)) : 0;
+        if (hasProduct && (!profitPct || profitPct <= 0)) {
+            if (isDairy) {
+                profitPct = 2.5;
+            } else {
+                const bodyGroup = (document.body.dataset.group || '').toLowerCase();
+                if (bodyGroup.includes('gold')) {
+                    profitPct = 6.0;
+                } else if (bodyGroup.includes('bd')) {
+                    profitPct = (catName.includes('chip') || catName.includes('crack')) ? 5.0 : 6.0;
+                } else {
+                    profitPct = 5.0;
+                }
+            }
+        }
+
+        const lineProfit = saleValueTotal * (profitPct / 100);
+        const dmgValCell = row.querySelector('.damage-value');
+        if (dmgValCell) dmgValCell.textContent = money(damageValue);
+        const freeValCell = row.querySelector('.free-product-value');
+        if (freeValCell) freeValCell.textContent = '0.00';
+        const orderValCell = row.querySelector('.order-value');
+        if (orderValCell) orderValCell.textContent = money(orderValue);
+        const retValCell = row.querySelector('.return-value');
+        if (retValCell) retValCell.textContent = money(returnValue);
+        const saleValCell = row.querySelector('.sale-value-total');
+        if (saleValCell) saleValCell.textContent = money(saleValueTotal);
+        const profitCell = row.querySelector('.line-profit');
+        if (profitCell) {
+            profitCell.textContent = money(lineProfit);
+        }
+        row.dataset.isDairy = isDairy ? '1' : '0';
+        row.dataset.profitPct = String(profitPct);
+        row.dataset.lineProfit = String(lineProfit);
+        row.dataset.saleValue = String(saleValueTotal);
+        row.setAttribute('data-is-dairy', isDairy ? '1' : '0');
+        row.setAttribute('data-profit-pct', String(profitPct));
+        row.setAttribute('data-line-profit', String(lineProfit));
+        row.setAttribute('data-sale-value', String(saleValueTotal));
         updateTotals();
     }
 
     function bindRow(row) {
-        row.querySelector('.product-select').addEventListener('change', () => updateRow(row));
-        row.querySelectorAll('input').forEach((input) => input.addEventListener('input', () => updateRow(row)));
-        row.querySelector('.remove-row').addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); updateTotals(); } });
+        if (!row || row.getAttribute('data-bound') === 'true') {
+            return;
+        }
+        row.setAttribute('data-bound', 'true');
+
+        const prodSelect = row.querySelector('.product-select');
+        const codeInput = row.querySelector('.product-code-input');
+
+        if (prodSelect && codeInput) {
+            const syncCodeFromSelect = () => {
+                const opt = prodSelect.selectedOptions ? prodSelect.selectedOptions[0] : (prodSelect.options[prodSelect.selectedIndex] || null);
+                let code = (opt && (opt.getAttribute('data-code') || (opt.dataset && opt.dataset.code))) ? (opt.getAttribute('data-code') || opt.dataset.code) : '';
+                if (!code && opt && opt.textContent) {
+                    const m = opt.textContent.match(/^\[\s*([A-Za-z0-9_-]+)\s*\]/);
+                    if (m) code = m[1];
+                }
+                codeInput.value = (code || '').trim();
+                if (code) {
+                    codeInput.classList.add('code-matched');
+                    codeInput.classList.remove('code-unmatched');
+                } else {
+                    codeInput.classList.remove('code-matched', 'code-unmatched');
+                }
+            };
+
+            const resolveCodeMatch = () => {
+                const raw = (codeInput.value || '').trim();
+                const typed = raw.toLowerCase();
+                if (!typed) {
+                    if (prodSelect.value) {
+                        prodSelect.value = '';
+                        prodSelect.selectedIndex = 0;
+                        updateRow(row);
+                    }
+                    codeInput.classList.remove('code-matched', 'code-unmatched');
+                    return;
+                }
+                const options = Array.from(prodSelect.options);
+                // 1. Exact string match on data-code attribute
+                let match = options.find((o) => {
+                    const c = (o.getAttribute('data-code') || (o.dataset && o.dataset.code) || '').trim().toLowerCase();
+                    return c && c === typed;
+                });
+                // 2. Numeric match (handles '0121' vs '121')
+                if (!match && !isNaN(typed) && typed !== '') {
+                    const numTyped = parseInt(typed, 10);
+                    match = options.find((o) => {
+                        const c = (o.getAttribute('data-code') || (o.dataset && o.dataset.code) || '').trim();
+                        return c && !isNaN(c) && parseInt(c, 10) === numTyped;
+                    });
+                }
+                // 3. Match brackets in option text e.g. [121]
+                if (!match) {
+                    match = options.find((o) => {
+                        const text = (o.textContent || '').trim().toLowerCase();
+                        return text.startsWith('[' + typed + ']') || text.startsWith('[' + typed + ' ');
+                    });
+                }
+                // 4. Regex match on bracketed number in text
+                if (!match && !isNaN(typed) && typed !== '') {
+                    const numTyped = parseInt(typed, 10);
+                    match = options.find((o) => {
+                        const text = (o.textContent || '').trim();
+                        const m = text.match(/^\[\s*0*(\d+)\s*\]/);
+                        return m && parseInt(m[1], 10) === numTyped;
+                    });
+                }
+
+
+                if (match && match.value) {
+                    match.selected = true;
+                    prodSelect.value = match.value;
+                    prodSelect.selectedIndex = match.index;
+                    codeInput.classList.add('code-matched');
+                    codeInput.classList.remove('code-unmatched');
+                    updateRow(row);
+                } else {
+                    codeInput.classList.remove('code-matched');
+                    if (typed.length >= 3) {
+                        codeInput.classList.add('code-unmatched');
+                    }
+                }
+            };
+
+            ['change', 'input'].forEach((evt) => {
+                prodSelect.addEventListener(evt, () => {
+                    syncCodeFromSelect();
+                    updateRow(row);
+                });
+            });
+
+            codeInput.addEventListener('input', resolveCodeMatch);
+            codeInput.addEventListener('keyup', resolveCodeMatch);
+            codeInput.addEventListener('change', resolveCodeMatch);
+            codeInput.addEventListener('blur', resolveCodeMatch);
+
+            codeInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    resolveCodeMatch();
+                    const orderInput = row.querySelector('.order');
+                    if (orderInput) {
+                        orderInput.focus();
+                        orderInput.select();
+                    }
+                }
+            });
+
+            syncCodeFromSelect();
+        } else if (prodSelect) {
+            prodSelect.addEventListener('change', () => updateRow(row));
+        }
+
+        row.querySelectorAll('input:not(.product-code-input)').forEach((input) => {
+            ['input', 'change', 'keyup', 'paste'].forEach((evt) => {
+                input.addEventListener(evt, () => updateRow(row));
+            });
+        });
+        const removeBtn = row.querySelector('.remove-row');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', () => {
+                if (rows.children.length > 1) {
+                    row.remove();
+                    updateTotals();
+                }
+            });
+        }
         updateRow(row);
     }
+
+    if (addButton) {
+        addButton.addEventListener('click', () => {
+            let row = null;
+            if (rowTemplate) {
+                row = rowTemplate.cloneNode(true);
+            } else {
+                row = rows.querySelector('.sales-row').cloneNode(true);
+            }
+            row.classList.remove('active-row', 'active-entry-row');
+            const cInput = row.querySelector('.product-code-input');
+            if (cInput) {
+                cInput.value = '';
+                cInput.className = 'product-code-input';
+            }
+            const pSelect = row.querySelector('.product-select');
+            if (pSelect) {
+                pSelect.value = '';
+                pSelect.selectedIndex = 0;
+            }
+            row.querySelectorAll('input:not(.product-code-input)').forEach((input) => { input.value = '0'; });
+            row.querySelectorAll('.calc').forEach((cell) => {
+                cell.textContent = cell.classList.contains('category-cell') || cell.classList.contains('ctn-cell') || cell.classList.contains('dealer-price') || cell.classList.contains('trade-price') || cell.classList.contains('foc-price') || cell.classList.contains('sale-price') ? '-' : '0.00';
+            });
+            row.removeAttribute('data-bound');
+            row.removeAttribute('data-bound-code-input');
+            rows.appendChild(row);
+            bindRow(row);
+            const newCodeInput = row.querySelector('.product-code-input');
+            if (newCodeInput) {
+                newCodeInput.focus();
+            } else {
+                const newSelect = row.querySelector('.product-select');
+                if (newSelect) {
+                    newSelect.focus();
+                }
+            }
+        });
+    }
+
+    // Event delegation on rows container ensures ANY input or code input updates profit instantly
+    ['input', 'change', 'keyup', 'paste'].forEach((evtType) => {
+        rows.addEventListener(evtType, (e) => {
+            const row = e.target.closest('.sales-row');
+            if (row) {
+                if (e.target && e.target.classList.contains('product-code-input') && row.getAttribute('data-bound') !== 'true') {
+                    bindRow(row);
+                }
+                updateRow(row);
+            }
+        });
+    });
 
     const setActiveRow = (row) => {
         rows.querySelectorAll('.sales-row.active-row, .sales-row.active-entry-row').forEach((r) => {
@@ -130,20 +588,6 @@
             row.classList.add('active-row', 'active-entry-row');
         }
     };
-
-    addButton.addEventListener('click', () => {
-        const row = rows.querySelector('.sales-row').cloneNode(true);
-        row.classList.remove('active-row', 'active-entry-row');
-        row.querySelector('.product-select').innerHTML = '<option value="">Select product</option>' + optionTemplate.innerHTML;
-        row.querySelectorAll('input').forEach((input) => { input.value = '0'; });
-        row.querySelectorAll('.calc').forEach((cell) => { cell.textContent = cell.classList.contains('category-cell') || cell.classList.contains('ctn-cell') || cell.classList.contains('dealer-price') || cell.classList.contains('trade-price') || cell.classList.contains('foc-price') || cell.classList.contains('sale-price') ? '-' : '0.00'; });
-        rows.appendChild(row);
-        bindRow(row);
-        const newSelect = row.querySelector('.product-select');
-        if (newSelect) {
-            newSelect.focus();
-        }
-    });
 
     rows.addEventListener('focusin', (e) => {
         const row = e.target.closest && e.target.closest('.sales-row');
@@ -176,8 +620,16 @@
         }
     });
 
-    document.querySelectorAll('.recon-input').forEach((input) => input.addEventListener('input', updateTotals));
-    rows.querySelectorAll('.sales-row').forEach(bindRow);
+    document.querySelectorAll('.recon-input').forEach((input) => {
+        ['input', 'change', 'keyup', 'paste'].forEach((evt) => {
+            input.addEventListener(evt, updateTotals);
+        });
+    });
+    rows.querySelectorAll('.sales-row').forEach((row) => {
+        bindRow(row);
+        updateRow(row);
+    });
+    updateTotals();
 })();
 /*
     const cashInput = document.querySelector('[name="cash"]');

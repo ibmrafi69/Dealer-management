@@ -1,0 +1,94 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block title %}{% if is_create %}New Business Partner{% else %}Edit {{ partner.name }}{% endif %} | {{ group.name }}{% endblock %}
+
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker"><a href="{% url 'partner-dashboard' %}" style="color: inherit; text-decoration: none;">&larr; Partner Directory</a> / Setup</p>
+        <h1>{% if is_create %}Add Business Partner{% else %}Edit Business Partner: {{ partner.name }}{% endif %}</h1>
+        <p class="setup-subtitle">Scoped to active group: <b>{{ group.name }}</b></p>
+    </div>
+</header>
+
+<div style="max-width: 800px; margin: 0 auto 40px;">
+    <section class="form-panel" style="padding: 24px 28px; background: #ffffff; border-radius: 12px; border: 1px solid #cbd5e1; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);">
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+            <div class="form-error" style="margin-bottom: 16px;">
+                {% for err in form.non_field_errors %}<p style="margin: 0;">{{ err }}</p>{% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 16px;">
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Partner / Company Name <span style="color: #dc2626;">*</span>
+                    </label>
+                    {{ form.name }}
+                    {% if form.name.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.name.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Partner Code <span style="color: #dc2626;">*</span>
+                    </label>
+                    {{ form.code }}
+                    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">Unique auto-generated code for this group</span>
+                    {% if form.code.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.code.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Phone Number
+                    </label>
+                    {{ form.phone }}
+                    {% if form.phone.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.phone.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Address
+                    </label>
+                    {{ form.address }}
+                    {% if form.address.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.address.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Opening Balance (Tk.)
+                    </label>
+                    {{ form.opening_balance }}
+                    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">
+                        Use <b>+</b> if partner owes us; <b>&minus;</b> if we owe partner.
+                    </span>
+                    {% if form.opening_balance.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.opening_balance.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div style="display: flex; align-items: center; padding-top: 24px;">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: #334155;">
+                        {{ form.is_active }} Active Partner
+                    </label>
+                </div>
+
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Notes / Remarks
+                    </label>
+                    {{ form.notes }}
+                    {% if form.notes.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.notes.errors.0 }}</span>{% endif %}
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; justify-content: flex-end; padding-top: 16px; border-top: 1px solid #e2e8f0;">
+                <a href="{% if is_create %}{% url 'partner-dashboard' %}{% else %}{% url 'partner-detail' partner.pk %}{% endif %}" class="outline-button">Cancel</a>
+                <button type="submit" class="dark-button">{% if is_create %}Save Business Partner &rarr;{% else %}Update Partner &rarr;{% endif %}</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}
+

@@ -1,0 +1,128 @@
+{% extends "base_app.html" %}
+{% block title %}Record Salary Payment | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">SALARY DISBURSAL</p>
+        <h1>Record Salary Payment</h1>
+        <p class="dashboard-group-name">Universal Enterprise &bull; Month: {{ salary_month }}</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'payroll:salary-sheet' %}?month={{ salary_month }}">&larr; Back to Salary Sheet</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<div style="max-width: 680px; background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 24px; margin-bottom: 30px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div style="background: var(--danger-soft, #fff0f1); border: 1px solid var(--danger-border, #ffd7d9); color: var(--danger, #da1e28); padding: 10px 14px; border-radius: 4px; margin-bottom: 16px; font-size: 13px;">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                Select Employee <span style="color: var(--danger);">*</span>
+            </label>
+            {{ form.employee }}
+            {% if form.employee.errors %}
+            <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.employee.errors.0 }}</p>
+            {% endif %}
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Salary Month (YYYY-MM) <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.salary_month }}
+                {% if form.salary_month.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.salary_month.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Disbursal Date <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.payment_date }}
+                {% if form.payment_date.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.payment_date.errors.0 }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Disbursed Amount (৳ BDT) <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.amount }}
+                {% if form.amount.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.amount.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Payment Type <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.payment_type }}
+                {% if form.payment_type.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.payment_type.errors.0 }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Payment Method / Channel <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.payment_method }}
+                {% if form.payment_method.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.payment_method.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Cheque / TrxID / Ref #
+                </label>
+                {{ form.reference_no }}
+                {% if form.reference_no.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.reference_no.errors.0 }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="margin-bottom: 24px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                Transaction Notes
+            </label>
+            {{ form.notes }}
+            {% if form.notes.errors %}
+            <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.notes.errors.0 }}</p>
+            {% endif %}
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line, #e0e0e0); padding-top: 18px;">
+            <button type="submit" class="dark-button" style="padding: 9px 24px;">
+                Record Payment & Generate Voucher
+            </button>
+            <a href="{% url 'payroll:salary-sheet' %}?month={{ salary_month }}" class="outline-button" style="padding: 9px 16px;">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

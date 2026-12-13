@@ -8,9 +8,11 @@
             (sum, row) => sum + number(row.querySelector('.sale-value-output').textContent),
             0,
         );
-        document.getElementById('edit-grand-total').textContent = money(totalSale);
         const payment = (name) => number(document.querySelector(`[name="${name}"]`).value);
-        document.getElementById('edit-shortage').textContent = money(totalSale - payment('cash') - payment('expenses') - payment('credit') - payment('discount') - payment('others'));
+        const discount = payment('discount');
+        const netSale = totalSale - discount;
+        document.getElementById('edit-grand-total').textContent = money(netSale);
+        document.getElementById('edit-shortage').textContent = money(netSale - payment('cash') - payment('expenses') - payment('credit') - payment('others'));
     }
 
     function updateRow(row) {
@@ -18,8 +20,14 @@
         const returned = number(row.dataset.returnQuantity);
         const salePrice = number(row.querySelector('.sale-price-input').value);
         const damage = number(row.dataset.damageQuantity);
-        const saleQuantity = order - returned - damage;
-        row.querySelector('.sale-value-output').textContent = money(saleQuantity * salePrice);
+        const ctn = number(row.dataset.ctnSize) || 1;
+        const isCtn = (row.dataset.unit || '').toUpperCase() === 'CTN';
+        const piecePrice = isCtn ? salePrice / ctn : salePrice;
+        const damageInCtn = isCtn ? damage / ctn : damage;
+        const saleQuantity = order - returned - damageInCtn;
+        const damVal = damage * piecePrice;
+        const saleVal = isCtn ? ((order * salePrice) - (returned * salePrice) - damVal) : (saleQuantity * salePrice);
+        row.querySelector('.sale-value-output').textContent = money(saleVal);
         updateTotals();
     }
 

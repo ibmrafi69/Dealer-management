@@ -13,7 +13,7 @@ class GodownStockReceipt(models.Model):
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name="godown_stock_receipts")
     product_id_snapshot = models.BigIntegerField(null=True, blank=True, editable=False)
     product_name_snapshot = models.CharField(max_length=160, blank=True)
-    category_snapshot = models.CharField(max_length=20, blank=True)
+    category_snapshot = models.CharField(max_length=80, blank=True)
     ctn_size_snapshot = models.PositiveIntegerField(default=1)
     received_at = models.DateTimeField(default=timezone.now)
     received_ctn = models.PositiveIntegerField(default=0)
@@ -47,7 +47,7 @@ class GodownStockReceipt(models.Model):
             if self._state.adding:
                 self.product_id_snapshot = product.pk
                 self.product_name_snapshot = product.name
-                self.category_snapshot = product.category.name
+                self.category_snapshot = (product.category.name if product.category else "")[:80]
                 self.ctn_size_snapshot = product.ctn_size
             self.total_pieces = self.received_ctn * product.ctn_size + self.received_pcs
         self.full_clean()

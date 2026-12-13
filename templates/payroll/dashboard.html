@@ -1,0 +1,396 @@
+{% extends "base_app.html" %}
+{% block title %}Salary & Payroll Management | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">WORKFORCE & PAYROLL</p>
+        <h1>Salary & Payroll Management</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<!-- Month Filter & Quick Switcher -->
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+    <form method="get" style="display: flex; align-items: center; gap: 10px;">
+        <label for="month-select" style="font-weight: 600; font-size: 13px; color: var(--ink-muted, #525252);">Salary Period:</label>
+        <select id="month-select" name="month" class="form-select" onchange="this.form.submit()" style="padding: 6px 12px; font-weight: 600; border: 1px solid var(--line, #e0e0e0); border-radius: 4px;">
+            {% for m in available_months %}
+            <option value="{{ m }}" {% if m == current_month %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+        </select>
+        <noscript><button type="submit" class="outline-button" style="padding: 4px 8px;">Filter</button></noscript>
+    </form>
+
+    <div style="display: flex; gap: 8px;">
+        <a href="{% url 'payroll:salary-sheet-excel' %}?month={{ current_month }}" class="outline-button" style="font-size: 12px; padding: 5px 10px;" title="Export to Excel">
+            📊 Export Excel (.xlsx)
+        </a>
+        <a href="{% url 'payroll:salary-sheet-pdf' %}?month={{ current_month }}" class="outline-button" style="font-size: 12px; padding: 5px 10px;" title="Export to PDF" target="_blank">
+            📄 Export PDF
+        </a>
+    </div>
+</div>
+
+<!-- Executive KPI Cards -->
+<div class="metric-grid summary-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 24px;">
+    <div class="metric-card">
+        <span>Registered Staff</span>
+        <strong>{{ cards.total_employees }}</strong>
+        <small style="color: var(--ink-subtle); font-size: 11px;">Active: {{ cards.active_employees }} staff</small>
+    </div>
+    <div class="metric-card">
+        <span>Monthly Salary Expense</span>
+        <strong>৳{{ cards.total_monthly_expense|floatformat:2 }}</strong>
+        <small style="color: var(--ink-subtle); font-size: 11px;">Base commitments</small>
+    </div>
+    <div class="metric-card">
+        <span>Net Payable (After Deduct)</span>
+        <strong>৳{{ cards.total_net_payable|floatformat:2 }}</strong>
+        <small style="color: var(--ink-subtle); font-size: 11px;">Actual payout liability</small>
+    </div>
+    <div class="metric-card metric-primary">
+        <span>Total Disbursed Payouts</span>
+        <strong style="color: var(--success, #198038);">৳{{ cards.total_salary_paid|floatformat:2 }}</strong>
+        <small style="color: var(--success, #198038); font-size: 11px;">Paid for {{ current_month }}</small>
+    </div>
+    <div class="metric-card">
+        <span>Total Outstanding Due</span>
+        <strong style="color: var(--danger, #da1e28);">৳{{ cards.total_outstanding_salary|floatformat:2 }}</strong>
+        <small style="color: var(--danger, #da1e28); font-size: 11px;">Pending disbursal</small>
+    </div>
+    <div class="metric-card">
+        <span>Settlement Progress</span>
+        <strong>{{ cards.fully_paid_count }} / {{ cards.active_employees }}</strong>
+        <small style="color: var(--ink-subtle); font-size: 11px;">Pending: {{ cards.pending_payments_count }} staff</small>
+    </div>
+</div>
+
+<!-- Two-Column Analytics Layout: 6-Month Trend & Payment Methods -->
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px;">
+    <!-- 6-Month Trend Card -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+        <h3 style="font-size: 14px; font-weight: 700; margin: 0 0 14px 0; color: var(--ink-strong, #161616);">
+            📈 6-Month Salary Expense vs Disbursed Payouts
+        </h3>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--line, #e0e0e0); text-align: left; color: var(--ink-muted, #525252);">
+                    <th style="padding: 6px 8px;">Month</th>
+                    <th style="padding: 6px 8px; text-align: right;">Base Expense (৳)</th>
+                    <th style="padding: 6px 8px; text-align: right;">Disbursed (৳)</th>
+                    <th style="padding: 6px 8px; text-align: center;">Disbursed Ratio</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in monthly_trend %}
+                <tr style="border-bottom: 1px solid var(--line-subtle, #f1f3f5);">
+                    <td style="padding: 8px; font-weight: 600;">{{ t.label }}</td>
+                    <td style="padding: 8px; text-align: right;">৳{{ t.expense|floatformat:2 }}</td>
+                    <td style="padding: 8px; text-align: right; color: var(--success, #198038); font-weight: 600;">৳{{ t.paid|floatformat:2 }}</td>
+                    <td style="padding: 8px; text-align: center;">
+                        {% if t.expense > 0 %}
+                        <span style="display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; background: {% if t.paid >= t.expense %}var(--success-soft, #defbe6); color: var(--success, #198038);{% else %}var(--warning-soft, #fef3d6); color: var(--warning, #b25900);{% endif %}">
+                            {% widthratio t.paid t.expense 100 %}%
+                        </span>
+                        {% else %}
+                        <span style="color: var(--ink-subtle);">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Payment Methods Breakdown -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+        <h3 style="font-size: 14px; font-weight: 700; margin: 0 0 14px 0; color: var(--ink-strong, #161616);">
+            💳 Disbursal Channels
+        </h3>
+        {% if payment_methods %}
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            {% for pm in payment_methods %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: var(--surface-subtle, #f8fafc); border-radius: 4px; border: 1px solid var(--line-subtle, #f1f3f5);">
+                <div>
+                    <strong style="font-size: 13px; color: var(--ink-strong);">{{ pm.payment_method }}</strong>
+                    <div style="font-size: 11px; color: var(--ink-subtle);">{{ pm.count }} transactions</div>
+                </div>
+                <strong style="font-size: 13px; color: var(--primary, #0f62fe);">৳{{ pm.total|floatformat:2 }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--ink-subtle); font-size: 12px; font-style: italic;">No payment transactions recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Live Current Month Staff Salary Overview -->
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px; margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div>
+            <h3 style="font-size: 15px; font-weight: 700; margin: 0; color: var(--ink-strong);">
+                📋 Current Month Overview: {{ current_month }}
+            </h3>
+            <p style="font-size: 12px; color: var(--ink-muted); margin: 2px 0 0 0;">
+                Showing active staff settlement progress and quick payment shortcuts.
+            </p>
+        </div>
+        <a href="{% url 'payroll:salary-sheet' %}?month={{ current_month }}" class="outline-button" style="font-size: 12px; padding: 5px 12px;">
+            Open Full Salary Sheet &rarr;
+        </a>
+    </div>
+
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+                <tr style="background: var(--surface-muted, #f1f3f5); text-align: left; color: var(--ink-muted);">
+                    <th style="padding: 8px 10px;">ID</th>
+                    <th style="padding: 8px 10px;">Employee</th>
+                    <th style="padding: 8px 10px;">Designation</th>
+                    <th style="padding: 8px 10px; text-align: right;">Base (৳)</th>
+                    <th style="padding: 8px 10px; text-align: right;">Net Payable (৳)</th>
+                    <th style="padding: 8px 10px; text-align: right;">Paid (৳)</th>
+                    <th style="padding: 8px 10px; text-align: right;">Remaining (৳)</th>
+                    <th style="padding: 8px 10px; text-align: center;">Status</th>
+                    <th style="padding: 8px 10px; text-align: center;">Quick Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in top_records %}
+                <tr style="border-bottom: 1px solid var(--line-subtle, #ebebeb);">
+                    <td style="padding: 8px 10px; font-weight: 600;">{{ r.employee_code }}</td>
+                    <td style="padding: 8px 10px;">
+                        <a href="{% url 'payroll:employee-detail' r.employee_id %}?month={{ current_month }}" style="font-weight: 600; color: var(--primary, #0f62fe);">
+                            {{ r.name }}
+                        </a>
+                    </td>
+                    <td style="padding: 8px 10px; color: var(--ink-muted);">{{ r.designation }}</td>
+                    <td style="padding: 8px 10px; text-align: right;">৳{{ r.base_salary|floatformat:2 }}</td>
+                    <td style="padding: 8px 10px; text-align: right; font-weight: 600;">৳{{ r.net_payable|floatformat:2 }}</td>
+                    <td style="padding: 8px 10px; text-align: right; color: var(--success, #198038); font-weight: 600;">৳{{ r.total_paid|floatformat:2 }}</td>
+                    <td style="padding: 8px 10px; text-align: right; font-weight: 700; color: {% if r.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+                        ৳{{ r.remaining_salary|floatformat:2 }}
+                    </td>
+                    <td style="padding: 8px 10px; text-align: center;">
+                        <span style="display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600;
+                            {% if r.status == 'Fully Paid' %}background: var(--success-soft, #defbe6); color: var(--success, #198038);
+                            {% elif r.status == 'Partially Paid' %}background: var(--warning-soft, #fef3d6); color: var(--warning, #b25900);
+                            {% else %}background: var(--danger-soft, #fff0f1); color: var(--danger, #da1e28);{% endif %}">
+                            {{ r.status }}
+                        </span>
+                    </td>
+                    <td style="padding: 8px 10px; text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a href="{% url 'payroll:payment-create' %}?employee_id={{ r.employee_id }}&month={{ current_month }}" class="action-btn action-btn-primary">
+                                + Pay
+                            </a>
+                            <a href="{% url 'payroll:salary-slip' r.employee_id current_month %}" class="action-btn action-btn-neutral" title="View Payslip">
+                                Slip
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" style="padding: 16px; text-align: center; color: var(--ink-subtle);">
+                        No employees found for this group. <a href="{% url 'payroll:employee-create' %}" style="color: var(--primary);">Add your first employee</a>.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Two-Column Layout: Recent Transactions & Activity Logs -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <!-- Recent Transactions -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 14px; font-weight: 700; margin: 0; color: var(--ink-strong);">
+                🧾 Recent Disbursals
+            </h3>
+            <a href="{% url 'payroll:payment-list' %}" style="font-size: 12px; color: var(--primary, #0f62fe);">View All &rarr;</a>
+        </div>
+        {% if recent_transactions %}
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+            {% for p in recent_transactions %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line-subtle, #f1f3f5);">
+                <div>
+                    <a href="{% url 'payroll:payment-receipt' p.id %}" style="font-weight: 600; font-size: 12px; color: var(--primary, #0f62fe);">
+                        {{ p.transaction_id }}
+                    </a>
+                    <div style="font-size: 11px; color: var(--ink-muted);">
+                        {{ p.employee.name }} &bull; {{ p.payment_date }} &bull; {{ p.payment_method }} ({{ p.payment_type }})
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <strong style="font-size: 13px; color: {% if p.is_reversed %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+                        {% if p.is_reversed %}[REVERSED] {% endif %}৳{{ p.amount|floatformat:2 }}
+                    </strong>
+                    <div>
+                        <a href="{% url 'payroll:payment-receipt' p.id %}" style="font-size: 11px; color: var(--ink-subtle);">Receipt</a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--ink-subtle); font-size: 12px; font-style: italic;">No payment transactions recorded yet.</p>
+        {% endif %}
+    </div>
+
+    <!-- Recent Audit Logs -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+        <h3 style="font-size: 14px; font-weight: 700; margin: 0 0 12px 0; color: var(--ink-strong);">
+            📜 Payroll Activity Trail
+        </h3>
+        {% if recent_activities %}
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+            {% for a in recent_activities %}
+            <div style="padding: 6px 8px; border-left: 3px solid var(--primary, #0f62fe); background: var(--surface-subtle, #f8fafc); border-radius: 0 4px 4px 0;">
+                <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-subtle);">
+                    <strong>{{ a.action }}</strong>
+                    <span>{{ a.timestamp|date:"d M, H:i" }}</span>
+                </div>
+                <div style="font-size: 12px; color: var(--ink, #393939); margin-top: 2px;">
+                    {{ a.details }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--ink-subtle); font-size: 12px; font-style: italic;">No activity logged yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Data Administration / Danger Zone Card (Only on Overview) -->
+<div style="background: var(--surface, #ffffff); border: 1px solid #fed7d7; border-radius: 8px; padding: 20px 24px; margin-top: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div>
+        <h4 style="margin: 0 0 4px 0; font-size: 14px; font-weight: 700; color: var(--danger, #da1e28); display: flex; align-items: center; gap: 6px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            Danger Zone &bull; Reset Salary Data
+        </h4>
+        <p style="margin: 0; font-size: 12px; color: var(--ink-muted); line-height: 1.5;">
+            Permanently delete all staff profiles, attendance logs, monthly salaries, payments, advances, and shortage records for <strong>Universal Enterprise</strong>. Sales, inventory, and dealer records remain safe.
+        </p>
+    </div>
+    <button type="button" class="danger-button" id="reset-payroll-bottom-btn" style="padding: 8px 16px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
+        Clear All Salary Data
+    </button>
+</div>
+
+<!-- Clear / Reset Payroll Data Dialog -->
+<dialog id="reset-payroll-dialog" class="stock-dialog" aria-labelledby="reset-payroll-title" aria-describedby="reset-payroll-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="reset-payroll-title" class="stock-dialog-title">Clear All Salary Management Data?</h2>
+        </div>
+        <p id="reset-payroll-desc" class="stock-dialog-message">
+            This action will permanently delete all staff profiles, attendance records, monthly salaries, payments, advances, deductions, and shortage incident logs across <strong>Universal Enterprise</strong>. This action cannot be undone.
+        </p>
+        <form method="post" action="{% url 'payroll:payroll-reset' %}" id="reset-payroll-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="reset-payroll-input" class="stock-dialog-input-label">To confirm this action, type <strong>YES</strong> in the box below.</label>
+                <input
+                    type="text"
+                    id="reset-payroll-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                    required
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="reset-payroll-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button stock-dialog-confirm" id="reset-payroll-confirm" disabled>
+                    <span class="btn-text">Clear All Salary Data</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(function() {
+    const triggerBtn = document.getElementById("reset-payroll-btn");
+    const bottomBtn = document.getElementById("reset-payroll-bottom-btn");
+    const dialog = document.getElementById("reset-payroll-dialog");
+    const cancelBtn = document.getElementById("reset-payroll-cancel");
+    const confirmBtn = document.getElementById("reset-payroll-confirm");
+    const confirmInput = document.getElementById("reset-payroll-input");
+    const form = document.getElementById("reset-payroll-form");
+
+    if (!dialog || !cancelBtn || !confirmBtn || !form || !confirmInput) return;
+
+    const updateConfirmState = () => {
+        confirmBtn.disabled = confirmInput.value.trim() !== "YES";
+    };
+
+    const resetState = () => {
+        confirmInput.value = "";
+        confirmBtn.disabled = true;
+    };
+
+    const openDialog = () => {
+        resetState();
+        if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute("open", "");
+        }
+        confirmInput.focus();
+    };
+
+    const closeDialog = () => {
+        if (typeof dialog.close === "function") {
+            dialog.close();
+        } else {
+            dialog.removeAttribute("open");
+        }
+        resetState();
+    };
+
+    if (triggerBtn) triggerBtn.addEventListener("click", openDialog);
+    if (bottomBtn) bottomBtn.addEventListener("click", openDialog);
+    cancelBtn.addEventListener("click", closeDialog);
+    confirmInput.addEventListener("input", updateConfirmState);
+
+    dialog.addEventListener("close", resetState);
+    dialog.addEventListener("cancel", resetState);
+    dialog.addEventListener("click", (e) => {
+        const rect = dialog.getBoundingClientRect();
+        if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+            rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+            closeDialog();
+        }
+    });
+})();
+</script>
+
+{% endblock %}

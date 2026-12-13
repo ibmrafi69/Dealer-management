@@ -1,0 +1,139 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sign In &bull; Aafia Enterprise{% endblock %}</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'images/favicon.ico' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/app-logo.png' %}">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=20261120_auth_01">
+    <style>
+        body.auth-screen-body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background-color: #f8fafc;
+            background-image: radial-gradient(circle at 50% -20%, rgba(219, 234, 254, 0.5) 0%, rgba(241, 245, 249, 0.4) 50%, #f8fafc 100%);
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+        .auth-brand-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: inherit;
+            margin-bottom: 24px;
+            transition: transform 0.15s ease;
+        }
+        .auth-brand-link:hover {
+            transform: translateY(-1px);
+        }
+        .auth-brand-text {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            color: #0f172a;
+        }
+        .auth-brand-sub {
+            font-size: 11.5px;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .btn-google-oauth {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            height: 44px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            color: #1e293b;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.15s ease;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+            cursor: pointer;
+        }
+        .btn-google-oauth:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+            color: #0f172a;
+        }
+        .auth-divider-line {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin: 20px 0;
+            color: #94a3b8;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .auth-divider-line::before,
+        .auth-divider-line::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .auth-divider-line:not(:empty)::before {
+            margin-right: 12px;
+        }
+        .auth-divider-line:not(:empty)::after {
+            margin-left: 12px;
+        }
+        .otp-code-input {
+            text-align: center !important;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+            font-size: 26px !important;
+            letter-spacing: 10px !important;
+            font-weight: 700 !important;
+            padding: 10px !important;
+            color: #1d4ed8 !important;
+            background: #f8fafc !important;
+            border: 1.5px solid #cbd5e1 !important;
+            border-radius: 10px !important;
+        }
+        .otp-code-input:focus {
+            background: #ffffff !important;
+            border-color: #2563eb !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+        }
+    </style>
+</head>
+<body class="auth-screen-body">
+    <div class="auth-page-container">
+        <div style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+            <a href="{% url 'landing' %}" class="auth-brand-link" title="AAFIA ENTERPRISE">
+                <img src="{% static 'images/app-logo.png' %}" alt="AE" style="width: 38px; height: 38px; object-fit: contain;">
+                <div style="display: flex; flex-direction: column; line-height: 1.2;">
+                    <span class="auth-brand-text">AAFIA ENTERPRISE</span>
+                    <span class="auth-brand-sub">Dealer Management System</span>
+                </div>
+            </a>
+
+            {% if messages %}
+            <div class="auth-flash-messages" style="width: 100%; max-width: {% block flash_max_width %}440px{% endblock %}; margin-bottom: 16px;">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}" role="alert" style="margin-bottom: 8px; border-radius: 10px; font-size: 13.5px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;">
+                    <span>{{ message }}</span>
+                    <button type="button" onclick="this.parentElement.remove();" style="background: transparent; border: none; font-size: 16px; cursor: pointer; color: inherit; opacity: 0.7;">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+    <script src="{% static 'js/numeric_inputs.js' %}"></script>
+    <script src="{% static 'js/prevent_enter_submit.js' %}"></script>
+</body>
+</html>

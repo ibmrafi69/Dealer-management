@@ -1,6 +1,67 @@
 {% extends "base_app.html" %}
-{% block title %}Dealer Statement | AAFIA ENTERPRISE{% endblock %}
+{% block title %}Shop Credit Statement | {{ dealer.name }} | AAFIA ENTERPRISE{% endblock %}
 {% block content %}
-<header class="app-header"><div><p class="page-kicker">Read-only statement | {{ current_group.name }}</p><h1>{{ dealer.name }}</h1><p class="setup-subtitle">{{ dealer.route.route_name|default:'No route' }} · {{ dealer.location|default:dealer.address|default:'No location recorded' }}</p></div><button class="dark-button" type="button" onclick="window.print()">Print Statement</button></header>
-<section class="setup-card"><div class="section-heading"><div><h2>Credit Ledger Statement</h2><span>Opening balance through current date</span></div><strong>Closing Due: {{ due|floatformat:2 }}</strong></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Debit</th><th>Credit</th><th>Running Balance</th></tr></thead><tbody>{% for row in ledger %}<tr><td>{% if row.date %}{{ row.date|date:'d M Y' }}{% else %}-{% endif %}</td><td>{{ row.type }}</td><td>{{ row.reference }}</td><td>{{ row.debit|floatformat:2 }}</td><td>{{ row.credit|floatformat:2 }}</td><td>{{ row.balance|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></section>
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Statement of Account | Universal Enterprise</p>
+        <h1>{{ dealer.name }}</h1>
+        <p class="setup-subtitle">
+            Code: <strong>{{ dealer.code }}</strong> ·
+            {{ dealer.route.route_name|default:'No route' }} ·
+            {{ dealer.location|default:dealer.address|default:'No location recorded' }} ·
+            Phone: {{ dealer.phone|default:'-' }}
+        </p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'dealer-detail' dealer.id %}">&larr; Back to Shop Details</a>
+        <button class="dark-button" type="button" onclick="window.print()">Print Statement</button>
+    </div>
+</header>
+
+<section class="setup-card">
+    <div class="section-heading">
+        <div>
+            <h2>Shop Credit Ledger Statement</h2>
+            <span>Complete chronological transaction history</span>
+        </div>
+        <strong style="font-size: 18px; color: {% if due > 0 %}#dc2626{% else %}#16a34a{% endif %};">
+            Closing Outstanding Due: {{ due|floatformat:2 }}
+        </strong>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Reference / Memo</th>
+                    <th>Due Added (Debit)</th>
+                    <th>Payment (Credit)</th>
+                    <th>Running Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in ledger %}
+                <tr>
+                    <td>{% if row.date %}{{ row.date|date:'d M Y' }}{% else %}-{% endif %}</td>
+                    <td>{{ row.type }}</td>
+                    <td>
+                        {{ row.reference }}
+                        {% if row.internal_memo %}
+                        <small><a href="{% url 'memo-detail' row.internal_memo.id %}">Credit Memo</a></small>
+                        {% endif %}
+                    </td>
+                    <td>{% if row.debit %}{{ row.debit|floatformat:2 }}{% else %}-{% endif %}</td>
+                    <td>{% if row.credit %}{{ row.credit|floatformat:2 }}{% else %}-{% endif %}</td>
+                    <td><strong>{{ row.balance|floatformat:2 }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="empty-state">No transaction records found for this statement.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}

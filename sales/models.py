@@ -1,4 +1,4 @@
-﻿from decimal import Decimal
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -54,7 +54,7 @@ class SalesTransaction(models.Model):
         errors = {}
         if self.route_id and self.group_id and self.route.group_id != self.group_id:
             errors["route"] = "Route belongs to another group."
-        if self.dealer_id and self.group_id and self.dealer.group_id != self.group_id:
+        if self.dealer_id and self.group_id and self.dealer.group_id != self.group_id and not getattr(self.dealer, 'is_all_groups', False):
             errors["dealer"] = "Dealer belongs to another group."
         if errors:
             from django.core.exceptions import ValidationError
@@ -66,21 +66,42 @@ class SalesTransaction(models.Model):
             self.group = Group.default()
         if self._state.adding and not self.invoice_number:
             self.invoice_number = self.next_invoice_number(self.date)
-        if self._state.adding and self.route_id and not self.route_day:
-            self.route_day = self.route.weekday
+        if not self.route_day:
+            if self.route_id and getattr(self, "route", None) and getattr(self.route, "weekday", None):
+                self.route_day = self.route.weekday
+            elif self.date:
+                from datetime import date as dt_date
+                dt = dt_date.fromisoformat(self.date) if isinstance(self.date, str) else self.date
+                self.route_day = dt.strftime("%A")
         if self.route_id and self.route.group_id != self.group_id:
             from django.core.exceptions import ValidationError
 
             raise ValidationError("Route belongs to another group.")
-        if self.dealer_id and self.dealer.group_id != self.group_id:
+        if self.dealer_id and self.dealer.group_id != self.group_id and not getattr(self.dealer, 'is_all_groups', False):
             from django.core.exceptions import ValidationError
 
             raise ValidationError("Dealer belongs to another group.")
         super().save(*args, **kwargs)
 
     @property
+    def day_name(self):
+        if self.route_day:
+            return self.route_day
+        if self.route_id and getattr(self, "route", None) and getattr(self.route, "weekday", None):
+            return self.route.weekday
+        if self.date:
+            from datetime import date as dt_date
+            dt = dt_date.fromisoformat(self.date) if isinstance(self.date, str) else self.date
+            return dt.strftime("%A")
+        return ""
+
+    @property
     def route_display(self):
-        return self.route.route_name if self.route_id else self.dealer.name
+        if self.route_id and self.route:
+            return self.route.route_name
+        if self.dealer_id and self.dealer:
+            return self.dealer.name
+        return "-"
 
     def _item_total(self, field_name):
         """Return a saved invoice-line total without recalculating its prices."""
@@ -155,7 +176,7 @@ class SalesTransaction(models.Model):
 
     @property
     def free_product_total(self):
-        return sum((item.free_product_value for item in self.items.all()), Decimal("0"))
+        return Decimal("0.00")
 
     @property
     def damage_total(self):
@@ -178,13 +199,41 @@ class SalesTransaction(models.Model):
 
     @property
     def net_sale(self):
-        return self.grand_total_sale - self.total_discount - self.free_product_total
+        return self.grand_total_sale - self.total_discount
 
     @property
     def grand_total_sale(self):
         # SalesItem.sale_quantity already excludes its recorded damage. Only
         # standalone damage records still need to reduce the transaction total.
         return self.sale_total - self.unitemized_damage_total
+
+    @property
+    def total_profit(self):
+        return sum((item.profit_amount for item in self.items.all()), Decimal("0.00"))
+
+    @property
+    def expenses(self):
+        return getattr(getattr(self, "reconciliation", None), "expenses", Decimal("0.00")) or Decimal("0.00")
+
+    @property
+    def final_profit(self):
+        return (self.total_profit - self.expenses).quantize(Decimal("0.01"))
+
+    @property
+    def dairy_sale_total(self):
+        return sum((item.sale_value for item in self.items.all() if item.is_dairy), Decimal("0.00"))
+
+    @property
+    def dairy_profit_total(self):
+        return sum((item.profit_amount for item in self.items.all() if item.is_dairy), Decimal("0.00"))
+
+    @property
+    def nondairy_sale_total(self):
+        return sum((item.sale_value for item in self.items.all() if not item.is_dairy), Decimal("0.00"))
+
+    @property
+    def nondairy_profit_total(self):
+        return sum((item.profit_amount for item in self.items.all() if not item.is_dairy), Decimal("0.00"))
 
 
 class CurrencyCount(models.Model):
@@ -244,6 +293,9 @@ class SalesItem(models.Model):
     foc_snapshot = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2, default=0, editable=False)
     sale_value = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
+    unit_snapshot = models.CharField(max_length=10, blank=True, default="PCS")
+    is_dairy_snapshot = models.BooleanField(default=False)
+    profit_percentage_snapshot = models.DecimalField(max_digits=5, decimal_places=2, default=0)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["transaction", "product"], name="unique_product_per_transaction")]
@@ -257,9 +309,6 @@ class SalesItem(models.Model):
         for field in ("order_quantity", "return_quantity", "foc_quantity", "free_product_quantity", "damage_quantity", "discount", "dealer_price_snapshot", "trade_price_snapshot", "foc_snapshot", "sale_price_snapshot"):
             if getattr(self, field) < 0:
                 errors[field] = "This value cannot be negative."
-        if self.return_quantity + self.damage_quantity > self.order_quantity:
-            errors["return_quantity"] = "Return and damage quantities together cannot exceed order quantity."
-            errors["damage_quantity"] = "Return and damage quantities together cannot exceed order quantity."
         if errors:
             raise ValidationError(errors)
 
@@ -277,7 +326,7 @@ class SalesItem(models.Model):
 
     @property
     def free_product_value(self):
-        return self.free_product_quantity * self.unit_price
+        return Decimal("0.00")
 
     def save(self, *args, **kwargs):
         if not self.group_id and self.transaction_id:
@@ -302,12 +351,71 @@ class SalesItem(models.Model):
             self.trade_price_snapshot = product.trade_price
             self.sale_price_snapshot = product.effective_sale_price
             self.foc_snapshot = product.foc
+            self.unit_snapshot = product.unit_display
+            self.is_dairy_snapshot = getattr(product, "is_dairy", False)
+            self.profit_percentage_snapshot = getattr(product, "profit_percentage", Decimal("0"))
+        if not self.unit_snapshot:
+            self.unit_snapshot = self.product.unit_display if self.product_id else "PCS"
+        if not self.profit_percentage_snapshot and self.product_id:
+            self.profit_percentage_snapshot = getattr(self.product, "profit_percentage", Decimal("0"))
+        if not self.is_dairy_snapshot and self.product_id:
+            self.is_dairy_snapshot = getattr(self.product, "is_dairy", False)
         self.unit_price = self.sale_price_snapshot
-        self.sale_quantity = self.order_quantity - self.return_quantity - self.damage_quantity
-        self.sale_value = (self.sale_quantity * self.unit_price).quantize(Decimal("0.01"))
-        self.damage_value = (self.damage_quantity * self.unit_price).quantize(Decimal("0.01"))
+        self.damage_value = (self.damage_quantity * self.piece_unit_price).quantize(Decimal("0.01"))
+        product = self.product
+        is_ctn = getattr(product, "is_ctn_unit", False) if product else False
+        ctn_size = Decimal(self.ctn_size_snapshot or getattr(product, "ctn_size", 1) or 1)
+
+        if is_ctn:
+            damage_in_ctn = self.damage_quantity / ctn_size
+            self.sale_quantity = (self.order_quantity - self.return_quantity - damage_in_ctn).quantize(Decimal("0.01"))
+            self.sale_value = (self.order_value - self.return_value - self.damage_value).quantize(Decimal("0.01"))
+        else:
+            self.sale_quantity = (self.order_quantity - self.return_quantity - self.damage_quantity).quantize(Decimal("0.01"))
+            self.sale_value = (self.sale_quantity * self.unit_price).quantize(Decimal("0.01"))
         self.full_clean()
         return super().save(*args, **kwargs)
+
+    @property
+    def piece_unit_price(self):
+        """Return the price for one PCS, including for carton-priced products."""
+        if self.product_id and getattr(self.product, "is_ctn_unit", False):
+            return (self.unit_price / Decimal(self.ctn_size_snapshot or 1)).quantize(Decimal("0.0001"))
+        return self.unit_price
+
+    @property
+    def is_dairy(self):
+        if self.is_dairy_snapshot:
+            return True
+        if self.product_id:
+            return getattr(self.product, "is_dairy", False)
+        return "dairy" in (self.category_snapshot or "").lower()
+
+    @property
+    def profit_percentage(self):
+        if self.profit_percentage_snapshot and self.profit_percentage_snapshot > 0:
+            return self.profit_percentage_snapshot
+        if self.product_id:
+            return getattr(self.product, "profit_percentage", Decimal("0"))
+        if self.is_dairy:
+            return Decimal("2.5")
+        grp = (getattr(self.group, "name", "") if self.group_id else "").lower()
+        if "gold" in grp:
+            return Decimal("6.0")
+        if "bd" in grp:
+            cat = (self.category_snapshot or "").lower()
+            if "crack" in cat or "chip" in cat:
+                return Decimal("5.0")
+            return Decimal("6.0")
+        return Decimal("5.0")
+
+    @property
+    def profit_amount(self):
+        """Profit in Taka for this sales item."""
+        if self.sale_value and self.profit_percentage:
+            from decimal import ROUND_HALF_UP
+            return (self.sale_value * (self.profit_percentage / Decimal("100"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return Decimal("0.00")
 
 
 class PaymentReconciliation(models.Model):
@@ -322,12 +430,15 @@ class PaymentReconciliation(models.Model):
     def save(self, *args, **kwargs):
         for field in ("cash", "expenses", "credit", "discount", "others"):
             setattr(self, field, Decimal(str(getattr(self, field) or 0)))
+        # Company reimburses discounts, so discount reduces required market collection
+        # and is never penalized as a shortage.
+        total_discount = self.transaction.discount_total + self.discount
+        net_market_due = self.transaction.grand_total_sale - total_discount
         self.shortage = (
-            self.transaction.grand_total_sale
+            net_market_due
             - self.cash
             - self.expenses
             - self.credit
-            - self.discount
             - self.others
         ).quantize(Decimal("0.01"))
         return super().save(*args, **kwargs)

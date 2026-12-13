@@ -10,24 +10,31 @@ datas = [
     (str(project_root / 'templates'), 'templates'),
     (str(project_root / 'static'), 'static'),
 ]
+if (project_root / 'app.ico').exists():
+    datas.append((str(project_root / 'app.ico'), '.'))
+
 media_root = project_root / 'media'
 if media_root.exists():
     datas.append((str(media_root), 'seed_media'))
 
 hiddenimports = collect_submodules('django.core.management.commands')
-for app_name in ('dealers', 'products', 'sales', 'inventory', 'reports', 'godown_stock'):
+for app_name in ('config', 'dealers', 'products', 'sales', 'inventory', 'reports', 'godown_stock', 'partners', 'payroll'):
     hiddenimports.extend(collect_submodules(app_name))
-    # This project currently keeps its shared assets at the project root, but
-    # package any future app-local Django resources as well.
     for resource_name in ('templates', 'static', 'locale'):
         resource_root = project_root / app_name / resource_name
         if resource_root.exists():
             datas.append((str(resource_root), str(Path(app_name) / resource_name)))
+
 datas.extend(collect_data_files('django'))
-# PDF exports import ReportLab within view functions, so collect its dynamic
-# modules and package data explicitly for frozen builds.
+hiddenimports.extend(['wsgiref', 'wsgiref.simple_server', 'wsgiref.handlers', 'django.contrib.staticfiles.handlers', 'socketserver'])
+
+# PDF and Excel exports
 hiddenimports.extend(collect_submodules('reportlab'))
 datas.extend(collect_data_files('reportlab'))
+hiddenimports.extend(collect_submodules('openpyxl'))
+datas.extend(collect_data_files('openpyxl'))
+hiddenimports.extend(collect_submodules('PIL'))
+datas.extend(collect_data_files('PIL'))
 
 a = Analysis(
     ['launcher.py'],
@@ -42,9 +49,9 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
-# PyInstaller's Django hook discovers the development SQLite database from the
-# active settings. It must never enter the distributable: frozen installs use
-# the external per-user database prepared by launcher.py instead.
+
+# PyInstaller discovers the development SQLite database from active settings.
+# It must NEVER enter the distributable: installations use their own clean data/db.sqlite3.
 a.datas = [entry for entry in a.datas if Path(entry[0]).name.lower() != "db.sqlite3"]
 pyz = PYZ(a.pure)
 
@@ -58,13 +65,15 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    console=True,
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=str(project_root / 'app.ico'),
 )
+
 coll = COLLECT(
     exe,
     a.binaries,

@@ -5,15 +5,100 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}AAFIA ENTERPRISE{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    <link rel="icon" type="image/x-icon" href="{% static 'images/favicon.ico' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/app-logo.png' %}">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=20261122_notif_07">
+    <style>
+        .topbar-notifications-anchor { position: relative; display: inline-flex; align-items: center; }
+        .topbar-notifications-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; border: 1px solid #e2e8f0; color: #475569; cursor: pointer; transition: all 0.15s ease; }
+        .topbar-notifications-btn:hover, .topbar-notifications-anchor.open .topbar-notifications-btn { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+        .notification-badge { position: absolute; top: -3px; right: -3px; width: 17px; height: 17px; border-radius: 50%; background: #ef4444; color: #ffffff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #ffffff; }
+        .notifications-dropdown-menu { display: none; position: absolute; top: calc(100% + 8px); right: 0; width: 320px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 12px 30px -4px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.05); z-index: 1000; overflow: hidden; }
+        .topbar-notifications-anchor.open .notifications-dropdown-menu { display: block; }
+    </style>
 </head>
 <body class="app-page">
-    <div class="app-shell">
+    <div class="app-shell {% block app_shell_extra %}{% endblock %}">
+        {% block app_sidebar %}
         <aside class="app-sidebar" id="app-sidebar">
             <div class="sidebar-header">
-                <a class="app-brand" href="{% url 'dashboard' %}"><span class="app-brand-mark">AE</span><span class="app-brand-copy">AAFIA<br><b>ENTERPRISE</b></span></a>
-                <button class="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><span aria-hidden="true">&laquo;</span></button>
+                <a class="app-brand" href="{% if is_universal_module %}{% url 'group-select' %}{% else %}{% url 'dashboard' %}{% endif %}">
+                    <img src="{% static 'images/app-logo.png' %}" alt="AE" class="app-brand-logo" style="width: 32px; height: 32px; object-fit: contain; margin-right: 8px;">
+                    <span class="app-brand-copy">AAFIA<br><b>ENTERPRISE</b></span>
+                </a>
+                <button class="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+                    <span aria-hidden="true">&laquo;</span>
+                </button>
             </div>
+
+            {% if standalone_module == 'credit' %}
+            <div class="sidebar-group-box">
+                <span class="sidebar-label">Standalone Module</span>
+                <div class="sidebar-active-group" title="Credit Management">
+                    <span class="sidebar-group-badge">CM</span>
+                    <strong class="sidebar-group-name">Credit Management</strong>
+                </div>
+                <div class="sidebar-group-actions">
+                    <a class="sidebar-group-link change-group-link" href="{% url 'group-select' %}" title="Back to Groups &amp; Modules">&larr; Back to Groups</a>
+                    <a class="sidebar-logout-button" href="{% url 'group-select' %}" title="Return to Group Hub" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">Group Hub</a>
+                </div>
+            </div>
+            <p class="sidebar-label">Credit Menu</p>
+            {% with current_url=request.resolver_match.url_name %}
+            <nav class="side-nav" aria-label="Credit management navigation">
+                <a href="{% url 'credit-chatbot' %}"{% if current_url == 'credit-chatbot' %} class="active" aria-current="page"{% endif %}><span class="nav-number">00</span><span class="nav-label">Credit Assistant</span></a>
+                <a href="{% url 'dealer-list' %}"{% if current_url == 'dealer-list' or current_url == 'dealer-detail' or current_url == 'dealer-edit' or current_url == 'dealer-payment' or current_url == 'dealer-statement' %} class="active" aria-current="page"{% endif %}><span class="nav-number">01</span><span class="nav-label">Shop Credit Ledger</span></a>
+                <a href="{% url 'dealer-create' %}"{% if current_url == 'dealer-create' %} class="active" aria-current="page"{% endif %}><span class="nav-number">02</span><span class="nav-label">Add New Shop</span></a>
+                <a href="{% url 'credit-entry' %}"{% if current_url == 'credit-entry' or current_url == 'dealer-credit' %} class="active" aria-current="page"{% endif %}><span class="nav-number">03</span><span class="nav-label">Add Shop Credit</span></a>
+            </nav>
+            {% endwith %}
+
+            {% elif standalone_module == 'memos' %}
+            <div class="sidebar-group-box">
+                <span class="sidebar-label">Standalone Module</span>
+                <div class="sidebar-active-group" title="Memo Generator">
+                    <span class="sidebar-group-badge">MG</span>
+                    <strong class="sidebar-group-name">Memo Generator</strong>
+                </div>
+                <div class="sidebar-group-actions">
+                    <a class="sidebar-group-link change-group-link" href="{% url 'group-select' %}" title="Back to Groups &amp; Modules">&larr; Back to Groups</a>
+                    <a class="sidebar-logout-button" href="{% url 'group-select' %}" title="Return to Group Hub" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">Group Hub</a>
+                </div>
+            </div>
+            <p class="sidebar-label">Memo Menu</p>
+            {% with current_url=request.resolver_match.url_name %}
+            <nav class="side-nav" aria-label="Memo generator navigation">
+                <a href="{% url 'memo-generator' %}"{% if current_url == 'memo-generator' or current_url == 'memo-generator-alias' or current_url == 'memo-generator-create' or current_url == 'memo-generator-new-alias' or current_url == 'memo-generator-detail' or current_url == 'memo-generator-pdf' or current_url == 'memo-generator-print' or current_url == 'memo-list' %} class="active" aria-current="page"{% endif %}><span class="nav-number">01</span><span class="nav-label">Create New Memo</span></a>
+            </nav>
+            {% endwith %}
+
+            {% elif standalone_module == 'payroll' %}
+            <div class="sidebar-group-box">
+                <span class="sidebar-label">Standalone Module</span>
+                <div class="sidebar-active-group" title="Salary Management">
+                    <span class="sidebar-group-badge">SM</span>
+                    <strong class="sidebar-group-name">Salary Management</strong>
+                </div>
+                <div class="sidebar-group-actions">
+                    <a class="sidebar-group-link change-group-link" href="{% url 'group-select' %}" title="Back to Groups &amp; Modules">&larr; Back to Groups</a>
+                    <a class="sidebar-logout-button" href="{% url 'group-select' %}" title="Return to Group Hub" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">Group Hub</a>
+                </div>
+            </div>
+            <p class="sidebar-label">Salary Menu</p>
+            {% with current_url=request.resolver_match.url_name %}
+            <nav class="side-nav" aria-label="Salary management navigation">
+                <a href="{% url 'payroll:dashboard' %}"{% if current_url == 'dashboard' %} class="active" aria-current="page"{% endif %}><span class="nav-number">01</span><span class="nav-label">Overview</span></a>
+                <a href="{% url 'payroll:salary-sheet' %}"{% if current_url == 'salary-sheet' %} class="active" aria-current="page"{% endif %}><span class="nav-number">02</span><span class="nav-label">Salary Sheet</span></a>
+                <a href="{% url 'payroll:employee-list' %}"{% if 'employee' in current_url %} class="active" aria-current="page"{% endif %}><span class="nav-number">03</span><span class="nav-label">Staff Directory</span></a>
+                <a href="{% url 'payroll:payment-list' %}"{% if 'payment' in current_url or 'salary-slip' in current_url %} class="active" aria-current="page"{% endif %}><span class="nav-number">04</span><span class="nav-label">Payments</span></a>
+                <a href="{% url 'payroll:advance-list' %}"{% if 'advance' in current_url %} class="active" aria-current="page"{% endif %}><span class="nav-number">05</span><span class="nav-label">Advances &amp; Loans</span></a>
+                <a href="{% url 'payroll:deduction-list' %}"{% if 'deduction' in current_url %} class="active" aria-current="page"{% endif %}><span class="nav-number">06</span><span class="nav-label">Deductions</span></a>
+                <a href="{% url 'payroll:incident-list' %}"{% if 'incident' in current_url %} class="active" aria-current="page"{% endif %}><span class="nav-number">07</span><span class="nav-label">Market Shortages</span></a>
+            </nav>
+            {% endwith %}
+
+            {% else %}
+            <!-- Normal Group Workspace Sidebar -->
             <div class="sidebar-group-box">
                 <span class="sidebar-label">Active Group</span>
                 <div class="sidebar-active-group" title="{{ current_group.name|default:'No group selected' }}">
@@ -21,33 +106,243 @@
                     <strong class="sidebar-group-name">{{ current_group.name|default:'No group selected' }}</strong>
                 </div>
                 <div class="sidebar-group-actions">
-                    <a class="sidebar-group-link change-group-link" href="{% url 'group-select' %}" title="Change Group">Change Group &rarr;</a>
-                    <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
-                        {% csrf_token %}
-                        <button type="submit" class="sidebar-logout-button" title="End session and exit group">Logout</button>
-                    </form>
+                    <a class="sidebar-group-link change-group-link" href="{% url 'group-select' %}" title="Change Business Group">Change Group &rarr;</a>
+                    <a class="sidebar-logout-button sidebar-exit-group-btn" href="{% url 'group-select' %}" title="Exit group to Group Hub" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">Exit Group</a>
                 </div>
-                {% if current_group_is_empty %}<form method="post" action="{% url 'group-delete' current_group.id %}" class="sidebar-delete-group-form" onsubmit="return confirm('Delete this empty group permanently? This action cannot be undone.');">
-                    {% csrf_token %}<input type="hidden" name="next" value="{% url 'group-select' %}"><button type="submit" class="group-delete-button">Delete Group</button>
-                </form>{% endif %}
+                {% if current_group_is_empty %}
+                <form method="post" action="{% url 'group-delete' current_group.id %}" class="sidebar-delete-group-form" onsubmit="return confirm('Delete this empty group permanently? This action cannot be undone.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'group-select' %}">
+                    <button type="submit" class="group-delete-button">Delete Group</button>
+                </form>
+                {% endif %}
             </div>
             <p class="sidebar-label">Workspace</p>
             {% with current_url=request.resolver_match.url_name %}
             <nav class="side-nav" aria-label="System navigation">
                 <a href="{% url 'dashboard' %}"{% if current_url == 'dashboard' %} class="active" aria-current="page"{% endif %}><span class="nav-number">01</span><span class="nav-label">Dashboard</span></a>
                 <a href="{% url 'product-setup' %}"{% if current_url == 'product-setup' or current_url == 'product-list' or current_url == 'product-edit' or current_url == 'category-management' or current_url == 'product-history' %} class="active" aria-current="page"{% endif %}><span class="nav-number">02</span><span class="nav-label">Product Setup</span></a>
-                <a href="{% url 'daily-sales-page' %}"{% if current_url == 'daily-sales-page' or current_url == 'sales-entry' or current_url == 'pending-sales' or current_url == 'sales-edit' or current_url == 'invoice-preview' %} class="active" aria-current="page"{% endif %}><span class="nav-number">03</span><span class="nav-label">Daily Sales</span></a>
-                <a href="{% url 'dealer-list' %}"{% if current_url == 'dealer-list' or current_url == 'dealer-create' or current_url == 'dealer-detail' or current_url == 'dealer-edit' or current_url == 'dealer-payment' or current_url == 'dealer-credit' or current_url == 'dealer-statement' %} class="active" aria-current="page"{% endif %}><span class="nav-number">05</span><span class="nav-label">Credit Management</span></a>
+                <a href="{% url 'daily-sales-page' %}"{% if current_url == 'daily-sales-page' or current_url == 'sales-entry' or current_url == 'pending-sales' or current_url == 'sales-edit' or current_url == 'invoice-preview' or current_url == 'route-management' or current_url == 'sales-route-management' %} class="active" aria-current="page"{% endif %}><span class="nav-number">03</span><span class="nav-label">Daily Sales</span></a>
                 <a href="{% url 'daily-summary-page' %}"{% if current_url == 'daily-summary-page' or current_url == 'daily-summary' or current_url == 'daily-summary-date' or current_url == 'monthly-report' or current_url == 'reports-home' or current_url == 'sales-invoice-detail' %} class="active" aria-current="page"{% endif %}><span class="nav-number">04</span><span class="nav-label">Monthly Summary</span></a>
-                <a href="{% url 'godown-stock' %}"{% if current_url == 'godown-stock' or current_url == 'godown-add-stock' or current_url == 'godown-stock-history' or current_url == 'godown-stock-history-challan' or current_url == 'godown-stock-history-product' %} class="active" aria-current="page"{% endif %}><span class="nav-number">06</span><span class="nav-label">Godown Stock</span></a>
+                <a href="{% url 'godown-stock' %}"{% if current_url == 'godown-stock' or current_url == 'godown-add-stock' or current_url == 'godown-stock-history' or current_url == 'godown-stock-history-challan' or current_url == 'godown-stock-history-product' %} class="active" aria-current="page"{% endif %}><span class="nav-number">05</span><span class="nav-label">Godown Stock</span></a>
+                <a href="{% url 'partner-dashboard' %}"{% if current_url == 'partner-dashboard' or current_url == 'partner-list' or current_url == 'partner-create' or current_url == 'partner-detail' or current_url == 'partner-edit' or current_url == 'partner-transaction-create' or current_url == 'partner-transaction-edit' or current_url == 'partner-statement' or current_url == 'partner-pdf' %} class="active" aria-current="page"{% endif %}><span class="nav-number">06</span><span class="nav-label">Business Partner Ledger</span></a>
             </nav>
             {% endwith %}
-            <a class="back-home" href="{% url 'landing' %}"><span class="back-home-label">Return to landing</span><b>&#8599;</b></a>
+            {% endif %}
+
+            <a class="back-home" href="{% url 'group-select' %}"><span class="back-home-label">Select Group &amp; Modules</span><b>&#8599;</b></a>
+            <div class="sidebar-offline-card online-cloud-card">
+                <div class="sidebar-offline-icon online-cloud-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                        <path d="M2 12h20"></path>
+                    </svg>
+                </div>
+                <div class="sidebar-offline-text">
+                    <strong>Cloud Connected</strong>
+                    <span>Multi-device sync active</span>
+                </div>
+            </div>
+            <div class="sidebar-footer-version">v2.0.0 &bull; Online Cloud SaaS</div>
         </aside>
-        <main class="app-main">{% block content %}{% endblock %}</main>
+        {% endblock %}
+
+        <div class="app-workspace-body">
+            <header class="app-topbar no-print">
+                <div class="topbar-breadcrumb">
+                    {% block topbar_left %}
+                    <span class="topbar-root">AAFiA ENTERPRISE</span>
+                    <span class="topbar-sep">/</span>
+                    <strong class="topbar-current">
+                        {% if standalone_module == 'credit' %}
+                            Credit Management
+                        {% elif standalone_module == 'memos' %}
+                            Memo Generator
+                        {% elif standalone_module == 'payroll' %}
+                            Salary Management
+                        {% else %}
+                            {{ current_group.name|default:'Workspace' }}
+                        {% endif %}
+                    </strong>
+                    {% endblock %}
+                </div>
+                <div class="topbar-actions">
+                    <span class="topbar-pill-offline topbar-pill-online" title="Operating in Online Cloud Mode &mdash; Multi-device access active">
+                        <span class="offline-dot online-live-dot"></span>
+                        <span>Live Online</span>
+                    </span>
+
+                    <!-- Interactive Notifications Bell -->
+                    <div class="topbar-notifications-anchor" id="topbar-notifications-anchor">
+                        <button type="button" class="topbar-notifications-btn" id="topbar-notifications-trigger" aria-haspopup="true" aria-expanded="false" title="System Notifications and Alerts">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                            </svg>
+                            {% if unread_notifications_count %}
+                            <span class="notification-badge" id="notification-badge">{{ unread_notifications_count }}</span>
+                            {% endif %}
+                        </button>
+
+                        <div class="notifications-dropdown-menu" id="topbar-notifications-menu" role="menu">
+                            <div class="notifications-header">
+                                <div class="notifications-header-title">
+                                    <strong>Notifications</strong>
+                                    {% if unread_notifications_count %}
+                                    <span class="notifications-count-pill" id="notif-count-pill">{{ unread_notifications_count }} New</span>
+                                    {% endif %}
+                                </div>
+                                <button type="button" class="btn-clear-notifs" id="btn-mark-all-read" title="Mark all as read">
+                                    Mark all read
+                                </button>
+                            </div>
+
+                            <div class="notifications-list" id="notifications-list">
+                                {% for n in notifications %}
+                                <div class="notification-item {% if n.unread %}unread{% endif %}">
+                                    <div class="notif-icon-box notif-{{ n.type }}">
+                                        {% if n.icon == 'workspace' %}
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                        {% elif n.icon == 'sales' %}
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                        {% elif n.icon == 'stock' %}
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                                        {% else %}
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                        {% endif %}
+                                    </div>
+                                    <div class="notif-content">
+                                        <strong class="notif-title">{{ n.title }}</strong>
+                                        <p class="notif-desc">{{ n.desc }}</p>
+                                        <span class="notif-time">{{ n.time }}</span>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <div class="notifications-empty">
+                                    <p>No new notifications</p>
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                            <div class="notifications-footer" style="padding: 10px 16px; background: #fafafa; border-top: 1px solid #f1f5f9; text-align: center;">
+                                <a href="{% url 'group-select' %}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 7px 12px; border-radius: 8px; background: #eff6ff; color: #2563eb; font-size: 12.5px; font-weight: 600; text-decoration: none; border: 1px solid #bfdbfe; transition: all 0.15s ease;">
+                                    <span>Go to Main Dashboard &rarr;</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive User Profile Dropdown -->
+                    <div class="topbar-user-dropdown-anchor" id="topbar-user-anchor">
+                        <button type="button" class="topbar-user-profile topbar-user-profile-btn" id="topbar-user-trigger" aria-haspopup="true" aria-expanded="false" title="Account settings, password, company name &amp; address">
+                            <span class="topbar-avatar">{% if request.user.is_authenticated %}{{ request.user.first_name|default:request.user.username|slice:':2'|upper }}{% else %}AD{% endif %}</span>
+                            <span class="topbar-user-name">{% if request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.username|title }}{% else %}Administrator{% endif %}</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="user-arrow-icon">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+
+                        <div class="user-dropdown-menu" id="topbar-user-menu" role="menu">
+                            <!-- User & Business Overview -->
+                            <div class="dropdown-user-header">
+                                <strong>{% if request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.username|title }}{% else %}Administrator{% endif %}</strong>
+                                <span class="user-email-txt">{{ request.user.email|default:request.user.username }}</span>
+                                <div class="active-workspace-pill">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                                    </svg>
+                                    <span>{{ current_group.name|default:'No group active' }}</span>
+                                </div>
+                            </div>
+
+                            <div class="dropdown-menu-list">
+                                <!-- 1. Profile, Phone & Address -->
+                                <a href="{% url 'user-profile' %}" class="dropdown-menu-item" role="menuitem">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="12" cy="7" r="4"></circle>
+                                    </svg>
+                                    <div class="dropdown-item-meta">
+                                        <strong>Account &amp; Address</strong>
+                                        <span>Update name, phone and office address</span>
+                                    </div>
+                                </a>
+
+                                <!-- 2. Company / Workspace Name -->
+                                <a href="{% url 'workspace-settings' %}" class="dropdown-menu-item" role="menuitem">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                                    </svg>
+                                    <div class="dropdown-item-meta">
+                                        <strong>Company &amp; Workspaces</strong>
+                                        <span>Rename company or switch brands</span>
+                                    </div>
+                                </a>
+
+                                <!-- 3. Change Password -->
+                                <a href="{% url 'change-password' %}" class="dropdown-menu-item" role="menuitem">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                    </svg>
+                                    <div class="dropdown-item-meta">
+                                        <strong>Change Password</strong>
+                                        <span>Update account security password</span>
+                                    </div>
+                                </a>
+
+                                <!-- 4. All Groups & Modules Hub -->
+                                <a href="{% url 'group-select' %}" class="dropdown-menu-item" role="menuitem">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                        <polyline points="2 17 12 22 22 17"></polyline>
+                                        <polyline points="2 12 12 17 22 12"></polyline>
+                                    </svg>
+                                    <div class="dropdown-item-meta">
+                                        <strong>All Groups &amp; Modules</strong>
+                                        <span>Credit, Memos, Salary &amp; Workspaces</span>
+                                    </div>
+                                </a>
+                            </div>
+
+                            <div class="dropdown-menu-divider"></div>
+
+                            <!-- Logout -->
+                            <form method="post" action="{% url 'logout' %}" style="margin: 0;">
+                                {% csrf_token %}
+                                <button type="submit" class="dropdown-logout-btn" role="menuitem">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                        <polyline points="16 17 21 12 16 7"></polyline>
+                                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                                    </svg>
+                                    <span>Log Out</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            <main class="app-main">
+                {% if messages %}
+                <div class="messages-container no-print">
+                    {% for message in messages %}
+                    <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">
+                        <span>{{ message }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% block content %}{% endblock %}
+            </main>
+        </div>
     </div>
     <script src="{% static 'js/sidebar.js' %}"></script>
     <script src="{% static 'js/numeric_inputs.js' %}"></script>
     <script src="{% static 'js/prevent_enter_submit.js' %}"></script>
+    <script src="{% static 'js/user_dropdown.js' %}"></script>
 </body>
 </html>

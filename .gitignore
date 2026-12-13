@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Django and test output
+*.log
+logs/
+staticfiles/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local environment settings
+.env
+
+# Generated application and packaging output
+build/
+dist/
+tmp/
+data/cache/
+
+# SQLite temporary files and named database backups
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+/db_backup_*.sqlite3

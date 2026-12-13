@@ -1,0 +1,128 @@
+{% extends "base_app.html" %}
+{% block title %}Report Market Shortage / Incident | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">SHORTAGES & DAMAGE CLAIMS</p>
+        <h1>Report Market Shortage / Incident</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'payroll:incident-list' %}">&larr; Back to Incidents</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<div style="max-width: 680px; background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 24px; margin-bottom: 30px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div style="background: var(--danger-soft, #fff0f1); border: 1px solid var(--danger-border, #ffd7d9); color: var(--danger, #da1e28); padding: 10px 14px; border-radius: 4px; margin-bottom: 16px; font-size: 13px;">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                Responsible Staff Member <span style="color: var(--danger);">*</span>
+            </label>
+            {{ form.employee }}
+            {% if form.employee.errors %}
+            <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.employee.errors.0 }}</p>
+            {% endif %}
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Incident / Shortage Date <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.incident_date }}
+                {% if form.incident_date.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.incident_date.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Category <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.category }}
+                {% if form.category.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.category.errors.0 }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Incident Title / Challan Ref <span style="color: var(--danger);">*</span>
+                </label>
+                {{ form.title }}
+                {% if form.title.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.title.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Loss Amount (৳)
+                </label>
+                {{ form.amount }}
+                {% if form.amount.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.amount.errors.0 }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                Detailed Description <span style="color: var(--danger);">*</span>
+            </label>
+            {{ form.description }}
+            {% if form.description.errors %}
+            <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.description.errors.0 }}</p>
+            {% endif %}
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom: 24px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Status
+                </label>
+                {{ form.status }}
+                {% if form.status.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.status.errors.0 }}</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    Action Taken / Decision Notes
+                </label>
+                {{ form.action_taken }}
+                {% if form.action_taken.errors %}
+                <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.action_taken.errors.0 }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line, #e0e0e0); padding-top: 18px;">
+            <button type="submit" class="dark-button" style="padding: 9px 24px;">
+                Save Incident Report
+            </button>
+            <a href="{% url 'payroll:incident-list' %}" class="outline-button" style="padding: 9px 16px;">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

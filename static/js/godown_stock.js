@@ -5,6 +5,7 @@
     const addRowButton = document.getElementById("add-stock-row");
     const saveButton = document.getElementById("save-all-stock");
     const sizesElement = document.getElementById("product-ctn-sizes");
+    const codesElement = document.getElementById("product-codes");
     const alertBox = document.getElementById("bulk-stock-alert");
     const referenceInput = document.getElementById("id_reference");
     const dateInput = document.getElementById("id_received_at");
@@ -14,6 +15,7 @@
     }
 
     const piecesPerCarton = JSON.parse(sizesElement.textContent);
+    const productCodes = codesElement ? JSON.parse(codesElement.textContent || "{}") : {};
     const prefix = rowsContainer.dataset.formPrefix;
     const totalForms = document.getElementById(`id_${prefix}-TOTAL_FORMS`);
 
@@ -115,6 +117,38 @@
         rows().forEach((row) => {
             row.querySelector("[data-remove-row]").disabled = rows().length === 1;
         });
+
+        // Live Summary calculation
+        let sumProducts = 0;
+        let sumCtn = 0;
+        let sumPcs = 0;
+        let sumTotalPieces = 0;
+
+        rows().forEach((row) => {
+            const product = row.querySelector('[data-field="product"]');
+            const cartons = row.querySelector('[data-field="received_ctn"]');
+            const pieces = row.querySelector('[data-field="received_pcs"]');
+            const ctnNum = numberValue(cartons);
+            const pcsNum = numberValue(pieces);
+            const cartonSize = Number(piecesPerCarton[product ? product.value : ""] || 0);
+
+            if (product && product.value) {
+                sumProducts++;
+                sumCtn += ctnNum;
+                sumPcs += pcsNum;
+                sumTotalPieces += (ctnNum * cartonSize + pcsNum);
+            }
+        });
+
+        const elSummaryProducts = document.getElementById("stock-summary-products");
+        const elSummaryCtn = document.getElementById("stock-summary-ctn");
+        const elSummaryPcs = document.getElementById("stock-summary-pcs");
+        const elSummaryTotalPcs = document.getElementById("stock-summary-total-pcs");
+
+        if (elSummaryProducts) elSummaryProducts.textContent = String(sumProducts);
+        if (elSummaryCtn) elSummaryCtn.textContent = `${sumCtn} CTN`;
+        if (elSummaryPcs) elSummaryPcs.textContent = `${sumPcs} PCS`;
+        if (elSummaryTotalPcs) elSummaryTotalPcs.textContent = `${sumTotalPieces} PCS`;
     };
 
     const reindexRows = () => {
@@ -291,11 +325,128 @@
         return true;
     };
 
+    const bindCodeInput = (row) => {
+        if (!row || row.getAttribute("data-bound-code") === "true") return;
+        row.setAttribute("data-bound-code", "true");
+
+        const codeInput = row.querySelector(".product-code-input");
+        const productSelect = row.querySelector('[data-field="product"]');
+        if (!codeInput || !productSelect) return;
+
+        const syncCodeFromSelect = () => {
+            const prodId = productSelect.value;
+            const code = prodId ? (productCodes[prodId] || "") : "";
+            if (code) {
+                codeInput.value = code;
+                codeInput.classList.add("code-matched");
+                codeInput.classList.remove("code-unmatched");
+            } else if (!prodId) {
+                codeInput.value = "";
+                codeInput.classList.remove("code-matched", "code-unmatched");
+            }
+        };
+
+        const resolveRowCode = () => {
+            const raw = codeInput.value.trim();
+            const typed = raw.toLowerCase();
+            if (!typed) {
+                if (productSelect.value) {
+                    productSelect.value = "";
+                    updateRow(row);
+                    updateRows();
+                }
+                codeInput.classList.remove("code-matched", "code-unmatched");
+                return;
+            }
+
+            const options = Array.from(productSelect.options);
+            // 1. Exact match in productCodes
+            let match = options.find((o) => {
+                if (!o.value) return false;
+                const c = (productCodes[o.value] || "").toLowerCase().trim();
+                return c === typed;
+            });
+            // 2. Exact numeric match in productCodes
+            if (!match && !isNaN(typed)) {
+                const numTyped = parseInt(typed, 10);
+                match = options.find((o) => {
+                    if (!o.value) return false;
+                    const c = (productCodes[o.value] || "").trim();
+                    return c && !isNaN(c) && parseInt(c, 10) === numTyped;
+                });
+            }
+            // 3. Exact bracketed match in text e.g. [121]
+            if (!match) {
+                match = options.find((o) => {
+                    const text = (o.textContent || "").trim().toLowerCase();
+                    return text.startsWith("[" + typed + "]") || text.startsWith("[" + typed + " ");
+                });
+            }
+
+            if (match && match.value) {
+                if (productSelect.value !== match.value) {
+                    productSelect.value = match.value;
+                    updateRow(row);
+                    updateRows();
+                }
+                codeInput.classList.add("code-matched");
+                codeInput.classList.remove("code-unmatched");
+            } else {
+                codeInput.classList.remove("code-matched");
+                if (typed.length >= 3) {
+                    codeInput.classList.add("code-unmatched");
+                }
+            }
+        };
+
+        codeInput.addEventListener("input", resolveRowCode);
+        codeInput.addEventListener("change", resolveRowCode);
+        codeInput.addEventListener("blur", () => {
+            resolveRowCode();
+            if (productSelect.value) {
+                const code = productCodes[productSelect.value];
+                if (code) codeInput.value = code;
+            }
+        });
+
+        codeInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                resolveRowCode();
+                if (productSelect.value) {
+                    const code = productCodes[productSelect.value];
+                    if (code) codeInput.value = code;
+                    const ctnInput = row.querySelector('[data-field="received_ctn"]');
+                    if (ctnInput) {
+                        ctnInput.focus();
+                        ctnInput.select();
+                    }
+                }
+            }
+        });
+
+        productSelect.addEventListener("change", () => {
+            syncCodeFromSelect();
+            updateRow(row);
+            updateRows();
+        });
+
+        syncCodeFromSelect();
+    };
+
     addRowButton.addEventListener("click", () => {
-        rowsContainer.append(rowTemplate.content.cloneNode(true));
+        const fragment = rowTemplate.content.cloneNode(true);
+        rowsContainer.append(fragment);
         reindexRows();
         const currentRows = rows();
-        currentRows[currentRows.length - 1].querySelector('[data-field="product"]').focus();
+        const newRow = currentRows[currentRows.length - 1];
+        bindCodeInput(newRow);
+        const codeInput = newRow.querySelector(".product-code-input");
+        if (codeInput) {
+            codeInput.focus();
+        } else {
+            newRow.querySelector('[data-field="product"]').focus();
+        }
     });
 
     rowsContainer.addEventListener("click", (event) => {
@@ -328,5 +479,6 @@
         saveButton.textContent = "Saving...";
     });
 
+    rows().forEach((row) => bindCodeInput(row));
     updateRows();
 })();

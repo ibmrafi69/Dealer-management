@@ -1,0 +1,149 @@
+{% extends "accounts/auth_base.html" %}
+{% load static %}
+
+{% block title %}Enter Verification Code &bull; Aafia Enterprise{% endblock %}
+{% block flash_max_width %}460px{% endblock %}
+
+{% block content %}
+<div class="auth-card" style="max-width: 460px;">
+    <div class="auth-header">
+        <div class="auth-brand-badge" style="background: #eff6ff; color: #2563eb;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+        </div>
+        <h1 class="auth-title">Check your email</h1>
+        <p class="auth-subtitle">
+            We sent a 6-digit verification code to<br>
+            <strong style="color: #0f172a; word-break: break-all;">{{ email }}</strong>
+        </p>
+
+        {% if dev_hint_code %}
+        <div style="margin-top: 12px; background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 12px; padding: 12px 16px; text-align: center;">
+            <div style="font-size: 13px; color: #1e40af; font-weight: 600; margin-bottom: 6px;">
+                Confirmation Code: <span style="font-family: monospace; font-size: 20px; font-weight: 800; letter-spacing: 4px; color: #1d4ed8; background: #ffffff; padding: 3px 10px; border-radius: 6px; border: 1px solid #bfdbfe; margin-left: 6px;">{{ dev_hint_code }}</span>
+            </div>
+            <button type="button" id="btn-autofill-code" style="cursor: pointer; margin-top: 6px; background: #2563eb; color: #ffffff; border: none; padding: 7px 16px; border-radius: 6px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(37,99,235,0.2);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>Click to Auto-Fill &amp; Verify</span>
+            </button>
+            {% if not smtp_active %}
+            <div style="font-size: 11px; color: #64748b; margin-top: 6px;">
+                (সরাসরি জিমেইল ইনবক্সে কোড পেতে .env ফাইলে Google App Password সেট করুন)
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="auth-alert auth-alert-error" role="alert">
+        {% for error in form.non_field_errors %}
+            <span>{{ error }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if form.code.errors %}
+    <div class="auth-alert auth-alert-error" role="alert">
+        {% for error in form.code.errors %}
+            <span>{{ error }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="auth-form" id="otp-form" novalidate>
+        {% csrf_token %}
+
+        <div class="form-group" style="text-align: center;">
+            <label for="id_code" class="form-label" style="text-align: center; margin-bottom: 12px; font-weight: 600; color: #475569;">
+                Enter 6-Digit Code
+            </label>
+            <div style="max-width: 280px; margin: 0 auto;">
+                {{ form.code }}
+            </div>
+            <span style="display: block; font-size: 12px; color: #64748b; margin-top: 8px;">
+                Code is valid for 10 minutes
+            </span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top: 18px; height: 44px; font-size: 14.5px;">
+            Verify &amp; Continue &rarr;
+        </button>
+    </form>
+
+    <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid #f1f5f9; text-align: center;">
+        <form method="post" style="display: inline;" id="resend-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="resend">
+            <span style="font-size: 13px; color: #64748b;">Didn't receive code?</span>
+            <button type="submit" class="auth-link" style="background: none; border: none; padding: 0; font-size: 13px; cursor: pointer; text-decoration: underline; font-weight: 600; margin-left: 4px;" id="resend-btn">
+                Resend code
+            </button>
+        </form>
+        <div id="countdown-text" style="font-size: 11.5px; color: #94a3b8; margin-top: 6px; display: none;">
+            You can request a new code in <span id="timer-sec">30</span>s
+        </div>
+    </div>
+
+    <div class="auth-footer" style="margin-top: 20px;">
+        <p class="auth-back-link">
+            <a href="{% url 'login' %}">&larr; Return to Sign In</a>
+        </p>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const codeInput = document.getElementById('id_code');
+    const autoFillBtn = document.getElementById('btn-autofill-code');
+    if (autoFillBtn && codeInput) {
+        autoFillBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            codeInput.value = "{{ dev_hint_code }}";
+            const form = document.getElementById('otp-form');
+            if (form) form.submit();
+        });
+    }
+
+    if (codeInput) {
+        codeInput.focus();
+        codeInput.addEventListener('input', function(e) {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+            if (this.value.length === 6) {
+                setTimeout(function() {
+                    const form = document.getElementById('otp-form');
+                    if (form) form.submit();
+                }, 200);
+            }
+        });
+    }
+
+    const resendBtn = document.getElementById('resend-btn');
+    const countdownText = document.getElementById('countdown-text');
+    const timerSec = document.getElementById('timer-sec');
+
+    if (resendBtn && countdownText && timerSec) {
+        resendBtn.addEventListener('click', function() {
+            resendBtn.disabled = true;
+            resendBtn.style.opacity = '0.5';
+            countdownText.style.display = 'block';
+            let timeLeft = 30;
+            const interval = setInterval(function() {
+                timeLeft--;
+                timerSec.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(interval);
+                    resendBtn.disabled = false;
+                    resendBtn.style.opacity = '1';
+                    countdownText.style.display = 'none';
+                }
+            }, 1000);
+        });
+    }
+});
+</script>
+{% endblock %}

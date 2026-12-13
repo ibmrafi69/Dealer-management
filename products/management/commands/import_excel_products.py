@@ -6,7 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from dealers.models import Group
-from products.models import Product
+from products.models import Product, Category
 
 
 class Command(BaseCommand):
@@ -54,9 +54,10 @@ class Command(BaseCommand):
                 raw_category = self.clean_text(sheet.cell(row, 2).value)
                 if raw_category:
                     current_category = raw_category
-                category = self.CATEGORY_MAP.get(current_category, current_category)
+                category_name = self.CATEGORY_MAP.get(current_category, current_category)
+                category_obj, _ = Category.objects.get_or_create(group=group, name=category_name, defaults={"active": True})
                 values = {
-                    "category": category,
+                    "category": category_obj,
                     "ctn_size": max(int(self.money(sheet.cell(row, 4).value)), 1),
                     "dealer_price": self.money(sheet.cell(row, 5).value),
                     "trade_price": self.money(sheet.cell(row, 6).value),
@@ -65,7 +66,7 @@ class Command(BaseCommand):
                     "reference_dealer_price": self.money(sheet.cell(row, 21).value),
                     "markup_price": self.money(sheet.cell(row, 22).value),
                 }
-                product = Product.objects.filter(group=group, name__iexact=name, category__name__iexact=category).first()
+                product = Product.objects.filter(group=group, name__iexact=name).first()
                 if product:
                     for field, value in values.items():
                         setattr(product, field, value)

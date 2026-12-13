@@ -3,20 +3,242 @@
 {% block content %}
 <div class="category-management-page">
 	<header class="app-header">
-		<div><p class="page-kicker">Product setup</p><h1>Manage Categories</h1><p class="setup-subtitle">Categories for {{ current_group.name }} only.</p></div>
-		<div class="setup-header-actions"><a class="outline-button" href="{% url 'product-setup' %}">Back to Product Setup</a></div>
+		<div>
+			<p class="page-kicker">Product setup</p>
+			<h1>Manage Categories</h1>
+			<p class="setup-subtitle">Configure categories, line types (Dairy / Non-Dairy), and profit margins for <strong>{{ current_group.name }}</strong>.</p>
+		</div>
+		<div class="setup-header-actions">
+			<a class="outline-button" href="{% url 'product-setup' %}">&#8592; Back to Product Setup</a>
+		</div>
 	</header>
 	{% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
 	{% if error %}<p class="form-error">{{ error }}</p>{% endif %}
-	<section class="setup-card category-manager-card">
-		<div class="catalog-toolbar"><div><p class="page-kicker">{{ current_group.name }}</p><h2>Categories</h2></div><form method="post" class="category-create-form">{% csrf_token %}<input type="hidden" name="action" value="create_category"><input name="category_name" placeholder="New category name" required><button class="dark-button" type="submit">+ Add Category</button></form></div>
-		<div class="category-manager-list">{% for category in categories %}
-			<div class="category-manager-row">
-				<form method="post" class="category-rename-form">{% csrf_token %}<input type="hidden" name="action" value="edit_category"><input type="hidden" name="category_id" value="{{ category.id }}"><input name="category_name" value="{{ category.name }}" required><button class="outline-button" type="submit">Rename</button></form>
-				<span class="status-pill {% if not category.active %}inactive{% endif %}">{% if category.active %}ACTIVE{% else %}INACTIVE{% endif %}</span>
-				<div class="category-manager-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_category"><input type="hidden" name="category_id" value="{{ category.id }}"><button class="outline-button" type="submit">{% if category.active %}Deactivate{% else %}Activate{% endif %}</button></form><form method="post" onsubmit="return confirm('Delete this category if it has no dependent products or history?');">{% csrf_token %}<input type="hidden" name="action" value="delete_category"><input type="hidden" name="category_id" value="{{ category.id }}"><button class="outline-button" type="submit">Delete</button></form></div>
+
+	<!-- Create Category Card -->
+	<section class="setup-card category-manager-card" style="margin-bottom: 24px;">
+		<div class="catalog-toolbar">
+			<div>
+				<p class="page-kicker">{{ current_group.name }}</p>
+				<h2>Add New Category</h2>
 			</div>
-		{% empty %}<p class="empty-state">No categories exist for this group yet.</p>{% endfor %}</div>
+		</div>
+		<form method="post" class="category-create-form-full">
+			{% csrf_token %}
+			<input type="hidden" name="action" value="create_category">
+			<div class="cat-create-grid" style="display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 12px; align-items: end;">
+				<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600;">
+					Category Name
+					<input name="category_name" id="new-cat-name" placeholder="e.g. A - DAIRY PRODUCTS" required style="height: 38px;">
+				</label>
+				<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600;">
+					Product Line Type
+					<select name="is_dairy" id="new-cat-is-dairy" style="height: 38px;">
+						<option value="0">Non-Dairy</option>
+						<option value="1">Dairy</option>
+					</select>
+				</label>
+				<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600;">
+					Profit Margin (%)
+					<input name="profit_percentage" id="new-cat-profit-pct" type="number" step="0.1" min="0" max="100" value="{{ default_cat_profit }}" style="height: 38px;">
+				</label>
+				<div>
+					<button class="dark-button" type="submit" style="height: 38px; white-space: nowrap;">+ Add Category</button>
+				</div>
+			</div>
+		</form>
+	</section>
+
+	<!-- Categories List Card -->
+	<section class="setup-card category-manager-card">
+		<div class="catalog-toolbar">
+			<div>
+				<p class="page-kicker">Catalog Structure</p>
+				<h2>Existing Categories ({{ categories|length }})</h2>
+			</div>
+		</div>
+		<div class="table-scroll">
+			<table class="data-table" style="width: 100%;">
+				<thead>
+					<tr>
+						<th style="min-width: 180px;">Category Name</th>
+						<th style="min-width: 130px; text-align: center;">Line Type</th>
+						<th style="min-width: 110px; text-align: right;">Profit Margin</th>
+						<th style="min-width: 100px; text-align: center;">Products</th>
+						<th style="min-width: 100px; text-align: center;">Status</th>
+						<th style="min-width: 240px; text-align: right;">Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for category in categories %}
+					<tr>
+						<td>
+							<strong>{{ category.name }}</strong>
+						</td>
+						<td style="text-align: center;">
+							<span class="product-type-badge {% if category.is_dairy %}dairy{% else %}nondairy{% endif %}">
+								{{ category.line_type_display }}
+							</span>
+						</td>
+						<td style="text-align: right;">
+							<span class="profit-pct-badge {% if category.profit_percentage == 2.5 %}pct-2-5{% elif category.profit_percentage == 5.0 %}pct-5{% else %}pct-6{% endif %}">
+								{{ category.profit_percentage_display }}
+							</span>
+						</td>
+						<td style="text-align: center;">
+							<span class="status-pill active">{{ category.product_count|default:0 }} items</span>
+						</td>
+						<td style="text-align: center;">
+							<span class="status-pill {% if not category.active %}inactive{% endif %}">
+								{% if category.active %}ACTIVE{% else %}INACTIVE{% endif %}
+							</span>
+						</td>
+						<td style="text-align: right;">
+							<div class="action-btn-group" style="justify-content: flex-end;">
+								<!-- Toggle Line Type button -->
+								<form method="post" style="display:inline; margin:0;">
+									{% csrf_token %}
+									<input type="hidden" name="action" value="toggle_dairy">
+									<input type="hidden" name="category_id" value="{{ category.id }}">
+									<button type="submit" class="action-btn action-btn-neutral" title="Switch between Dairy and Non-Dairy">
+										Make {% if category.is_dairy %}Non-Dairy{% else %}Dairy{% endif %}
+									</button>
+								</form>
+
+								<!-- Quick Edit Dialog Trigger -->
+								<button type="button" class="action-btn action-btn-neutral edit-cat-btn"
+									data-id="{{ category.id }}"
+									data-name="{{ category.name }}"
+									data-is-dairy="{{ category.is_dairy|yesno:'1,0' }}"
+									data-profit="{{ category.profit_percentage }}">
+									Edit
+								</button>
+
+								<!-- Toggle Active -->
+								<form method="post" style="display:inline; margin:0;">
+									{% csrf_token %}
+									<input type="hidden" name="action" value="toggle_category">
+									<input type="hidden" name="category_id" value="{{ category.id }}">
+									<button type="submit" class="action-btn action-btn-neutral">
+										{% if category.active %}Deactivate{% else %}Activate{% endif %}
+									</button>
+								</form>
+
+								<!-- Delete -->
+								{% if not category.product_count %}
+								<form method="post" onsubmit="return confirm('Delete category \'{{ category.name }}\'?');" style="display:inline; margin:0;">
+									{% csrf_token %}
+									<input type="hidden" name="action" value="delete_category">
+									<input type="hidden" name="category_id" value="{{ category.id }}">
+									<button type="submit" class="action-btn action-btn-danger">Delete</button>
+								</form>
+								{% endif %}
+							</div>
+						</td>
+					</tr>
+					{% empty %}
+					<tr>
+						<td colspan="6" class="empty-state">No categories exist for this group yet.</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
 	</section>
 </div>
+
+<!-- Modal Dialog for Editing Category -->
+<dialog id="edit-cat-dialog" class="stock-dialog" style="border:1px solid var(--line); border-radius:4px; padding:0; background:var(--surface);">
+	<div class="stock-dialog-content" style="padding:20px; min-width:380px;">
+		<div class="stock-dialog-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+			<h2 class="stock-dialog-title" style="margin:0; font-size:16px; font-weight:700;">Edit Category</h2>
+			<button type="button" id="close-cat-dialog" class="outline-button" style="padding:2px 8px;">&#10005;</button>
+		</div>
+		<form method="post" id="edit-cat-form">
+			{% csrf_token %}
+			<input type="hidden" name="action" value="edit_category">
+			<input type="hidden" name="category_id" id="edit-cat-id">
+			<div style="display:flex; flex-direction:column; gap:12px;">
+				<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600;">
+					Category Name
+					<input name="category_name" id="edit-cat-name" required style="height:36px;">
+				</label>
+				<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600;">
+					Product Line Type
+					<select name="is_dairy" id="edit-cat-is-dairy" style="height:36px;">
+						<option value="0">Non-Dairy</option>
+						<option value="1">Dairy</option>
+					</select>
+				</label>
+				<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600;">
+					Profit Margin (%)
+					<input name="profit_percentage" id="edit-cat-profit-pct" type="number" step="0.1" min="0" max="100" style="height:36px;">
+				</label>
+				<label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; margin-top:4px;">
+					<input type="checkbox" name="sync_products" value="1" checked>
+					Sync line type &amp; profit margin to all products in this category
+				</label>
+				<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+					<button type="button" class="outline-button" id="cancel-cat-dialog">Cancel</button>
+					<button type="submit" class="dark-button">Save Changes</button>
+				</div>
+			</div>
+		</form>
+	</div>
+</dialog>
+
+<script>
+(() => {
+	const groupName = "{{ current_group.name|default:'' }}".toLowerCase();
+	const addIsDairy = document.getElementById("new-cat-is-dairy");
+	const addProfitPct = document.getElementById("new-cat-profit-pct");
+	const addCatName = document.getElementById("new-cat-name");
+
+	if (addIsDairy && addProfitPct) {
+		addIsDairy.addEventListener("change", () => {
+			if (groupName.includes("new zealand") || groupName.includes("nzd")) {
+				addProfitPct.value = addIsDairy.value === "1" ? "2.5" : "5.0";
+			}
+		});
+	}
+	if (addCatName && addIsDairy) {
+		addCatName.addEventListener("input", () => {
+			if (groupName.includes("new zealand") || groupName.includes("nzd")) {
+				if (addCatName.value.toLowerCase().includes("dairy")) {
+					addIsDairy.value = "1";
+					if (addProfitPct) addProfitPct.value = "2.5";
+				}
+			}
+		});
+	}
+
+	// Edit modal handling
+	const dialog = document.getElementById("edit-cat-dialog");
+	const closeBtn = document.getElementById("close-cat-dialog");
+	const cancelBtn = document.getElementById("cancel-cat-dialog");
+	const editId = document.getElementById("edit-cat-id");
+	const editName = document.getElementById("edit-cat-name");
+	const editIsDairy = document.getElementById("edit-cat-is-dairy");
+	const editProfit = document.getElementById("edit-cat-profit-pct");
+
+	document.querySelectorAll(".edit-cat-btn").forEach(btn => {
+		btn.addEventListener("click", () => {
+			if (!dialog) return;
+			editId.value = btn.dataset.id;
+			editName.value = btn.dataset.name;
+			editIsDairy.value = btn.dataset.isDairy;
+			editProfit.value = btn.dataset.profit;
+			dialog.showModal();
+		});
+	});
+
+	if (closeBtn && dialog) closeBtn.addEventListener("click", () => dialog.close());
+	if (cancelBtn && dialog) cancelBtn.addEventListener("click", () => dialog.close());
+	if (dialog) {
+		dialog.addEventListener("click", (e) => {
+			if (e.target === dialog) dialog.close();
+		});
+	}
+})();
+</script>
 {% endblock %}

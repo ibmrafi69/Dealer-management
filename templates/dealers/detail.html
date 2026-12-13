@@ -1,13 +1,391 @@
 {% extends "base_app.html" %}
-{% block title %}{{ dealer.name }} | Credit Management{% endblock %}
+{% block title %}{{ dealer.name }} | Shop Credit Ledger{% endblock %}
 {% block content %}
-<header class="app-header"><div><p class="page-kicker">Dealer Details | {{ current_group.name }}</p><h1>{{ dealer.name }}</h1><p class="setup-subtitle">{{ dealer.route.route_name|default:'No route' }} · {{ dealer.location|default:dealer.address|default:'No location recorded' }} · {{ dealer.phone|default:'No phone recorded' }}</p></div><div class="setup-header-actions"><a class="dark-button" href="{% url 'dealer-payment' dealer.id %}">Receive Payment</a><a class="outline-button" href="{% url 'daily-sales-page' %}?dealer={{ dealer.id }}">New Credit Sale</a><a class="outline-button" href="{% url 'dealer-edit' dealer.id %}">Edit Dealer</a></div></header>
-{% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
-<section class="setup-card dealer-profile"><div class="section-heading"><div><p class="page-kicker">Dealer Profile</p><h2>{{ dealer.name }}</h2></div><span>{{ dealer.code }}</span></div><div class="dealer-profile-grid"><div><strong>Route</strong><span>{{ dealer.route.route_name|default:'-' }}</span></div><div><strong>Phone</strong><span>{{ dealer.phone|default:'-' }}</span></div><div><strong>Contact Person</strong><span>{{ dealer.contact_person|default:'-' }}</span></div><div class="profile-wide"><strong>Shop Address</strong><span>{{ dealer.address|default:'-' }}</span></div><div><strong>Exact Location</strong><span>{{ dealer.location|default:'-' }}</span></div><div class="profile-wide"><strong>Memo</strong><span>{{ dealer.memo|default:'-' }}</span></div><div><strong>Memo Image / Document</strong><span>{% if dealer.memo_image %}<a href="{{ dealer.memo_image.url }}" target="_blank" rel="noopener">View attachment</a>{% else %}-{% endif %}</span></div></div><div class="setup-header-actions"><a class="dark-button" href="{% url 'dealer-credit' dealer.id %}">New Credit</a><a class="dark-button" href="{% url 'dealer-payment' dealer.id %}">Receive Payment</a><a class="outline-button" href="{% url 'dealer-edit' dealer.id %}">Edit Dealer</a></div></section>
-<section class="dashboard-section"><div class="metric-grid summary-metrics"><div class="metric-card metric-primary"><span>Current Due</span><strong>{{ due|floatformat:2 }}</strong></div><div class="metric-card"><span>Opening Due</span><strong>{{ dealer.opening_due|floatformat:2 }}</strong></div><div class="metric-card"><span>Status</span><strong>{% if due > 0 %}DUE{% else %}CLEAR{% endif %}</strong></div></div></section>
-<section class="table-panel"><div class="section-heading"><div><p class="page-kicker">Credit history</p><h2>Credit Ledger</h2></div><a class="outline-button" href="{% url 'dealer-statement' dealer.id %}">Print / Export Statement</a></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Debit</th><th>Credit</th><th>Running Balance</th></tr></thead><tbody>{% for row in ledger %}<tr><td>{% if row.date %}{{ row.date|date:'d M Y' }}{% else %}-{% endif %}</td><td>{{ row.type }}</td><td>{{ row.reference }}</td><td>{% if row.debit %}{{ row.debit|floatformat:2 }}{% else %}-{% endif %}</td><td>{% if row.credit %}{{ row.credit|floatformat:2 }}{% else %}-{% endif %}</td><td><strong>{{ row.balance|floatformat:2 }}</strong></td></tr>{% empty %}<tr><td colspan="6" class="empty-state">No credit activity recorded.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="table-panel"><div class="section-heading"><h2>Invoice History</h2><span>Finalized invoices only</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Invoice</th><th>Invoice Total</th><th>Credit</th><th>Details</th></tr></thead><tbody>{% for invoice in invoices %}<tr><td>{{ invoice.date|date:'d M Y' }}</td><td>{{ invoice.invoice_number }}</td><td>{{ invoice.grand_total_sale|floatformat:2 }}</td><td>{% if invoice.reconciliation %}{{ invoice.reconciliation.credit|floatformat:2 }}{% else %}{{ invoice.grand_total_sale|floatformat:2 }}{% endif %}</td><td><a class="outline-button" href="{% url 'sales-invoice-detail' invoice.id %}">View</a></td></tr>{% empty %}<tr><td colspan="5" class="empty-state">No finalized invoices.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="table-panel"><div class="section-heading"><h2>Payment History</h2><span>Received payments</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Reference</th><th>Method</th><th>Amount</th><th>Note</th></tr></thead><tbody>{% for payment in payments %}<tr><td>{{ payment.payment_date|date:'d M Y' }}</td><td>{{ payment.reference|default:'-' }}</td><td>{{ payment.get_method_display }}</td><td>{{ payment.amount|floatformat:2 }}</td><td>{{ payment.notes|default:'-' }}</td></tr>{% empty %}<tr><td colspan="5" class="empty-state">No payments received.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="table-panel"><div class="section-heading"><h2>Due Aging</h2><span>Based on credit invoice dates</span></div><div class="metric-grid summary-metrics">{% for label, amount in aging.items %}<div class="metric-card"><span>{{ label }}</span><strong>{{ amount|floatformat:2 }}</strong></div>{% endfor %}</div></section>
-<section class="setup-card"><div class="section-heading"><div><h2>Dealer Controls</h2><span>Historical invoices and payments are protected.</span></div></div><form method="post" action="{% url 'dealer-delete' dealer.id %}" onsubmit="return confirm('Delete this dealer only if no historical records depend on it?');">{% csrf_token %}<button class="outline-button" type="submit"{% if not can_delete %} disabled{% endif %}>Delete Dealer</button>{% if not can_delete %}<span class="form-error">Dealer cannot be deleted while outstanding due exists.</span>{% endif %}</form></section>
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Shop Details | Universal Enterprise</p>
+        <h1>{{ dealer.name }}</h1>
+        <p class="setup-subtitle">
+            Code: <strong>{{ dealer.code }}</strong> ·
+            {{ dealer.route.route_name|default:'No route' }} ·
+            {{ dealer.location|default:dealer.address|default:'No location recorded' }} ·
+            {{ dealer.phone|default:'No phone recorded' }}
+        </p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'dealer-list' %}">&larr; Back to Shops</a>
+        <a class="outline-button" href="{% url 'dealer-edit' dealer.id %}">Edit Shop</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Shop Profile Card (Contact Person completely removed) -->
+<section class="setup-card dealer-profile">
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">Shop Profile</p>
+            <h2>{{ dealer.name }}</h2>
+        </div>
+        <div>
+            <span class="shop-code-badge large">{{ dealer.code }}</span>
+            <span class="status-pill {% if dealer.active %}active{% else %}inactive{% endif %}">
+                {% if dealer.active %}ACTIVE{% else %}INACTIVE{% endif %}
+            </span>
+        </div>
+    </div>
+    <div class="dealer-profile-grid">
+        <div>
+            <strong>Business Group</strong>
+            <span>
+                {% if dealer.is_all_groups %}
+                <span class="status-pill active" style="font-size: 11px; padding: 2px 8px; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; font-weight: 700;">All Groups</span>
+                {% else %}
+                <span class="status-pill" style="font-size: 11px; padding: 2px 8px; background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; font-weight: 600;">{{ dealer.group.name|default:'-' }}</span>
+                {% endif %}
+            </span>
+        </div>
+        <div>
+            <strong>Route</strong>
+            <span>{{ dealer.route.route_name|default:'-' }}</span>
+        </div>
+        <div>
+            <strong>Phone Number</strong>
+            <span>{{ dealer.phone|default:'-' }}</span>
+        </div>
+        <div>
+            <strong>Status</strong>
+            <span>{% if dealer.active %}Active{% else %}Inactive{% endif %}</span>
+        </div>
+        <div class="profile-wide" style="grid-column: 1 / -1;">
+            <strong>Shop Address</strong>
+            <span>{{ dealer.address|default:'-' }}</span>
+        </div>
+        {% if dealer.memo %}
+        <div class="profile-wide">
+            <strong>Shop Notes</strong>
+            <span>{{ dealer.memo }}</span>
+        </div>
+        {% endif %}
+        {% if dealer.memo_image %}
+        <div>
+            <strong>Shop Document Attachment</strong>
+            <span><a href="{{ dealer.memo_image.url }}" target="_blank" rel="noopener" class="memo-link">&#128196; View shop document</a></span>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Financial Summary Cards -->
+<section class="dashboard-section">
+    <div class="metric-grid summary-metrics">
+        <div class="metric-card metric-primary">
+            <span>Current Outstanding Due</span>
+            <strong class="{% if due > 0 %}text-due{% else %}text-clear{% endif %}">{{ due|floatformat:2 }}</strong>
+        </div>
+        <div class="metric-card">
+            <span>Total Debits (Credits/Sales)</span>
+            <strong>{{ total_debits|floatformat:2 }}</strong>
+        </div>
+        <div class="metric-card">
+            <span>Total Payments Received</span>
+            <strong>{{ total_credits|floatformat:2 }}</strong>
+        </div>
+        <div class="metric-card">
+            <span>Opening Balance</span>
+            <strong>{{ dealer.opening_due|floatformat:2 }}</strong>
+        </div>
+        <div class="metric-card">
+            <span>Latest Credit Memo</span>
+            {% if recent_credit %}
+            <div>
+                <strong>{{ recent_credit.amount|floatformat:2 }}</strong>
+                <small class="cell-subtext">Credit Memo ({{ recent_credit.credit_date|date:'d M Y' }})</small>
+            </div>
+            {% else %}
+            <span class="cell-subtext">No manual credit</span>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Main Shop Credit Ledger & Transaction History with Memo columns -->
+<section class="table-panel">
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">Shop Transaction History</p>
+            <h2>Shop Credit Ledger</h2>
+        </div>
+        <div class="setup-header-actions ledger-action-bar">
+            <a class="dark-button" href="{% url 'dealer-credit' dealer.id %}">+ Add Credit Entry</a>
+            <a class="outline-button" href="{% url 'dealer-payment' dealer.id %}">+ Receive Shop Payment</a>
+            <a class="outline-button" href="{% url 'dealer-statement' dealer.id %}">Print / Export Statement</a>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table shop-history-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Transaction Type</th>
+                    <th>Due Added (Debit)</th>
+                    <th>Payment (Credit)</th>
+                    <th>Memo Attachment</th>
+                    <th>Description</th>
+                    <th>Payment Method</th>
+                    <th>Running Balance</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in ledger %}
+                <tr>
+                    <td>{% if row.date %}{{ row.date|date:'d M Y' }}{% else %}<span class="cell-subtext">-</span>{% endif %}</td>
+                    <td>
+                        <span class="status-pill {% if row.type == 'Payment' %}active{% elif row.type == 'Manual Credit' or row.type == 'Invoice' %}pending{% else %}inactive{% endif %}">
+                            {{ row.type }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if row.debit %}
+                        <strong class="text-due">+{{ row.debit|floatformat:2 }}</strong>
+                        {% else %}
+                        <span class="cell-subtext">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if row.credit %}
+                        <strong class="text-payment">-{{ row.credit|floatformat:2 }}</strong>
+                        {% else %}
+                        <span class="cell-subtext">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if row.internal_memo %}
+                        <a href="{% url 'memo-detail' row.internal_memo.id %}" class="status-pill active" style="text-decoration: none; font-size: 11px; padding: 2px 7px;" title="Open internal system memo">&#128196; System Memo</a>
+                        {% elif row.memo_attachment %}
+                        <a href="{% url 'credit-memo-document' row.manual_credit.id %}" target="_blank" rel="noopener" class="memo-badge" style="background: #e0f2fe; color: #0369a1; border-color: #bae6fd; text-decoration: none;" title="Document attached">View Document</a>
+                        {% elif row.manual_credit %}
+                        <span class="cell-subtext">No attachment</span>
+                        {% else %}
+                        <span class="cell-subtext">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="table-desc-cell">{{ row.description|default:'-' }}</td>
+                    <td>{{ row.method|default:'-' }}</td>
+                    <td>
+                        <strong>{{ row.balance|floatformat:2 }}</strong>
+                    </td>
+                    <td>
+                        <div class="action-btn-group">
+                            {% if row.internal_memo %}
+                            <a class="action-btn action-btn-neutral" href="{% url 'memo-detail' row.internal_memo.id %}" title="View Delivery Memo Details">View Memo</a>
+                            <a class="action-btn action-btn-neutral" href="{% url 'memo-pdf' row.internal_memo.id %}" download title="Download Memo PDF">Download PDF</a>
+                            {% elif row.transaction %}
+                            <a class="action-btn action-btn-neutral" href="{% url 'sales-invoice-detail' row.transaction.id %}" title="View Finalized Sales Invoice">View Invoice</a>
+                            {% elif row.memo_attachment %}
+                            <a class="action-btn action-btn-neutral" href="{% url 'credit-memo-document' row.manual_credit.id %}" target="_blank" rel="noopener" title="View Uploaded Document">View Doc</a>
+                            {% elif row.payment %}
+                            <form method="post" action="{% url 'dealer-payment-delete' row.payment.id %}" style="display:inline;" onsubmit="return confirm('Delete this payment of ৳{{ row.payment.amount|floatformat:2 }}? This will increase {{ dealer.name }} outstanding balance. This action cannot be undone.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="confirm" value="delete">
+                                <button class="action-btn action-btn-danger" type="submit">Delete Payment</button>
+                            </form>
+                            {% else %}
+                            <span class="cell-subtext">-</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="empty-state">No credit activity recorded for this shop.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Debit History Section -->
+<section class="table-panel">
+    <div class="section-heading">
+        <h2>Debit History</h2>
+        <span>Credit memos and manual debit entries</span>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Credit / Memo</th>
+                    <th>Description</th>
+                    <th>Debit Amount</th>
+                    <th>Memo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for credit in credits %}
+                <tr>
+                    <td>{{ credit.credit_date|date:'d M Y' }}</td>
+                    <td>
+                        {% if credit.internal_memo %}
+                        <strong>Credit Memo</strong>
+                        {% else %}
+                        <strong>Manual Credit</strong>
+                        {% endif %}
+                    </td>
+                    <td>{{ credit.notes|default:credit.reference|default:'Credit entry' }}</td>
+                    <td><strong class="text-due">{{ credit.amount|floatformat:2 }}</strong></td>
+                    <td>
+                        {% if credit.internal_memo %}
+                        <a class="action-btn action-btn-neutral" href="{% url 'memo-detail' credit.internal_memo.id %}">View Memo</a>
+                        {% else %}
+                        <span class="cell-subtext">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-state">No debit history recorded.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Payment History Section -->
+<section class="table-panel">
+    <div class="section-heading">
+        <h2>Payment History</h2>
+        <span>Received payments from this shop</span>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Reference</th>
+                    <th>Payment Method</th>
+                    <th>Amount</th>
+                    <th>Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for payment in payments %}
+                <tr>
+                    <td>{{ payment.payment_date|date:'d M Y' }}</td>
+                    <td>{{ payment.reference|default:'-' }}</td>
+                    <td>{{ payment.get_method_display }}</td>
+                    <td><strong class="text-payment">{{ payment.amount|floatformat:2 }}</strong></td>
+                    <td>{{ payment.notes|default:'-' }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-state">No payments received yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Due Aging Section -->
+<section class="table-panel">
+    <div class="section-heading">
+        <h2>Due Aging</h2>
+        <span>Based on credit invoice dates</span>
+    </div>
+    <div class="metric-grid summary-metrics">
+        {% for label, amount in aging.items %}
+        <div class="metric-card">
+            <span>{{ label }}</span>
+            <strong>{{ amount|floatformat:2 }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Shop Danger Zone / Deletion Controls -->
+<section class="setup-card">
+    <div class="section-heading">
+        <div>
+            <h2>Shop Status &amp; Controls</h2>
+            <span>Historical invoices, credits, memos, and payments are protected against accidental deletion.</span>
+        </div>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px;">
+        {% if dealer.active %}
+        <form method="post" action="{% url 'dealer-delete' dealer.id %}" onsubmit="return confirm('Deactivate this shop? It will be archived and hidden from active lists, but all financial history will remain intact.');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="deactivate">
+            <button class="outline-button" type="submit">&#128451; Deactivate / Archive Shop</button>
+        </form>
+        {% else %}
+        <form method="post" action="{% url 'dealer-delete' dealer.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="activate">
+            <button class="dark-button" type="submit">&#8635; Reactivate Shop</button>
+        </form>
+        {% endif %}
+
+        <form method="post" action="{% url 'dealer-delete' dealer.id %}" id="permanent-delete-form" style="display: inline;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <button class="outline-button danger-button-outline" type="submit" id="perm-delete-btn">
+                &#128465; Permanently Delete Shop
+            </button>
+            {% if due > 0 %}
+            <span class="cell-subtext" style="color: #dc2626; font-size: 11px; margin-left: 4px;">
+                (Requires 0.00 due to delete; current due: ৳{{ due|floatformat:2 }})
+            </span>
+            {% elif due < 0 %}
+            <span class="cell-subtext" style="color: #d97706; font-size: 11px; margin-left: 4px;">
+                (Advance balance: ৳{{ due|floatformat:2 }}; settle to 0.00 to delete)
+            </span>
+            {% else %}
+            <span class="cell-subtext" style="color: #16a34a; font-size: 11px; margin-left: 4px;">
+                (Due is 0.00 — Ready to permanently delete)
+            </span>
+            {% endif %}
+        </form>
+    </div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const deleteForm = document.getElementById('permanent-delete-form');
+    if (deleteForm) {
+        deleteForm.addEventListener('submit', function(e) {
+            {% if due > 0 %}
+            alert("Cannot permanently delete '{{ dealer.name|escapejs }}' because it has an outstanding due balance of ৳{{ due|floatformat:2 }}.\n\nPlease clear all outstanding dues to 0.00 before deleting.");
+            e.preventDefault();
+            return false;
+            {% elif due < 0 %}
+            alert("Cannot permanently delete '{{ dealer.name|escapejs }}' because it has an advance balance of ৳{{ due|floatformat:2 }}.\n\nPlease reconcile the balance to 0.00 before deleting.");
+            e.preventDefault();
+            return false;
+            {% else %}
+            const confirmMsg = "Are you sure you want to permanently delete '{{ dealer.name|escapejs }}' ({{ dealer.code|escapejs }}) from the database?\n\nThe due balance is 0.00. This shop and its records will be completely removed from the database.\n\nClick OK to permanently delete.";
+            if (!confirm(confirmMsg)) {
+                e.preventDefault();
+                return false;
+            }
+            const btn = document.getElementById('perm-delete-btn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Deleting...';
+            }
+            {% endif %}
+        });
+    }
+});
+</script>
 {% endblock %}

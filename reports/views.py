@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_required
 from calendar import month_name
 from datetime import date
 from decimal import Decimal
@@ -5,6 +6,7 @@ from io import BytesIO
 
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.utils import timezone
 from django.utils.html import escape
 
 from dealers.context import get_current_group
@@ -14,7 +16,7 @@ from sales.models import SalesTransaction
 
 def _filtered_transactions(request):
     group = get_current_group(request)
-    today = date.today()
+    today = timezone.localdate()
     try:
         year = int(request.GET.get("year", today.year))
         month = int(request.GET.get("month", today.month))
@@ -79,6 +81,7 @@ def _route_label(route_id, group):
     return route.route_name if route else "Selected route"
 
 
+@login_required
 def monthly_report(request):
     group, year, month, route_id, transactions = _filtered_transactions(request)
     daily = {}
@@ -161,6 +164,7 @@ def _fit_columns(sheet, maximum=28):
         sheet.column_dimensions[get_column_letter(column[0].column)].width = width
 
 
+@login_required
 def export_monthly(request):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -329,6 +333,7 @@ def _format_quantity_pair(record, prefix):
     return f"{record[f'{prefix}_quantity']:.2f} / {record[f'{prefix}_pieces']:.2f}"
 
 
+@login_required
 def export_monthly_pdf(request):
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_CENTER
@@ -465,6 +470,7 @@ def export_monthly_pdf(request):
     return response
 
 
+@login_required
 def export_monthly_invoices_pdf(request):
     """Export the saved details of each finalized invoice in the selected period."""
     from reportlab.lib import colors
@@ -687,6 +693,7 @@ def export_monthly_invoices_pdf(request):
     return response
 
 
+@login_required
 def export_daily(request):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -695,7 +702,7 @@ def export_daily(request):
     try:
         selected_date = date.fromisoformat(request.GET.get("date", ""))
     except ValueError:
-        selected_date = date.today()
+        selected_date = timezone.localdate()
     group = get_current_group(request)
     transactions = SalesTransaction.objects.filter(group=group, status=SalesTransaction.Status.FINALIZED, date=selected_date).select_related("dealer", "route").prefetch_related("items__product", "damages")
     workbook = Workbook()

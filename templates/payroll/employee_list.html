@@ -1,0 +1,589 @@
+{% extends "base_app.html" %}
+{% block title %}Employee Directory | Universal Payroll{% endblock %}
+{% block content %}
+<style>
+.staff-dir-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+@media (max-width: 960px) {
+    .staff-dir-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 560px) {
+    .staff-dir-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.staff-dir-kpi-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.staff-dir-kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+}
+.staff-dir-kpi-value {
+    font-size: 20px;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+.staff-dir-kpi-sub {
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.staff-dir-filter-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.staff-dir-filter-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 5px;
+}
+.staff-dir-filter-control {
+    width: 100%;
+    height: 38px;
+    padding: 6px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 13px;
+    color: #0f172a;
+    background: #ffffff;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.staff-dir-filter-control:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.staff-dir-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.staff-dir-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+.staff-dir-card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+.staff-dir-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+}
+
+.staff-dir-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.staff-dir-table thead tr {
+    background: #f8fafc;
+    border-bottom: 1px solid #cbd5e1;
+}
+.staff-dir-table th {
+    padding: 11px 12px;
+    white-space: nowrap;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+    text-align: left;
+}
+.staff-dir-table tbody tr {
+    border-bottom: 1px solid #e2e8f0;
+    transition: background-color 0.14s ease;
+}
+.staff-dir-table tbody tr:last-child {
+    border-bottom: none;
+}
+.staff-dir-table tbody tr:hover {
+    background: #f8fafc;
+}
+.staff-dir-table td {
+    padding: 12px;
+    vertical-align: middle;
+}
+
+.staff-code-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+}
+.staff-role-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #3730a3;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.staff-phone-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #334155;
+    text-decoration: none;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.staff-phone-link:hover {
+    color: #2563eb;
+    text-decoration: underline;
+}
+
+.staff-dir-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+.staff-dir-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    height: 31px !important;
+    min-height: 31px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    border-radius: 6px !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    box-sizing: border-box !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    transition: all 0.15s ease !important;
+}
+.staff-dir-btn-neutral {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #1e293b !important;
+    text-decoration: none !important;
+}
+.staff-dir-btn-neutral:hover {
+    background: #eff6ff !important;
+    border-color: #3b82f6 !important;
+    color: #1d4ed8 !important;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14) !important;
+}
+.staff-dir-btn-pay {
+    background: #2563eb !important;
+    border: 1px solid #1d4ed8 !important;
+    color: #ffffff !important;
+    text-decoration: none !important;
+}
+.staff-dir-btn-pay:hover {
+    background: #1d4ed8 !important;
+    border-color: #1e40af !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+}
+.staff-dir-btn-delete {
+    background: #fff5f5 !important;
+    border: 1px solid #fca5a5 !important;
+    color: #b91c1c !important;
+    cursor: pointer !important;
+}
+.staff-dir-btn-delete:hover {
+    background: #dc2626 !important;
+    border-color: #b91c1c !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.24) !important;
+}
+</style>
+
+<header class="app-header">
+    <div>
+        <p class="page-kicker">STAFF DIRECTORY</p>
+        <h1>Employee Directory</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions" style="display: flex; gap: 8px;">
+        <a class="dark-button" href="{% url 'payroll:employee-create' %}">+ Add Employee</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Directory KPI Summary Strip -->
+<div class="staff-dir-kpi-grid">
+    <div class="staff-dir-kpi-card">
+        <span class="staff-dir-kpi-label">Filtered Staff</span>
+        <span class="staff-dir-kpi-value">{{ total_count }}</span>
+        <span class="staff-dir-kpi-sub">{{ active_count }} Active · {{ inactive_count }} Inactive</span>
+    </div>
+    <div class="staff-dir-kpi-card">
+        <span class="staff-dir-kpi-label">Monthly Base Payroll</span>
+        <span class="staff-dir-kpi-value">৳{{ total_base_salary|floatformat:2 }}</span>
+        <span class="staff-dir-kpi-sub">Total contracted base salary</span>
+    </div>
+    <div class="staff-dir-kpi-card">
+        <span class="staff-dir-kpi-label">Remaining Due ({{ salary_month }})</span>
+        <span class="staff-dir-kpi-value" style="color: {% if total_remaining_salary > 0 %}#b45309{% else %}#15803d{% endif %};">৳{{ total_remaining_salary|floatformat:2 }}</span>
+        <span class="staff-dir-kpi-sub">Net payable left to disburse</span>
+    </div>
+    <div class="staff-dir-kpi-card">
+        <span class="staff-dir-kpi-label">Advance Outstanding</span>
+        <span class="staff-dir-kpi-value" style="color: {% if total_advance_balance > 0 %}#b45309{% else %}#475569{% endif %};">৳{{ total_advance_balance|floatformat:2 }}</span>
+        <span class="staff-dir-kpi-sub">Unadjusted staff loan balance</span>
+    </div>
+</div>
+
+<!-- Filter Form -->
+<form method="get" class="report-filter staff-dir-filter-card">
+    <div style="flex: 2; min-width: 220px;">
+        <label class="staff-dir-filter-label">Search Staff</label>
+        <input name="q" value="{{ query }}" placeholder="Search by name, code (e.g. EMP-001), phone..." class="staff-dir-filter-control">
+    </div>
+
+    <div style="flex: 1; min-width: 140px;">
+        <label class="staff-dir-filter-label">Status</label>
+        <select name="status" class="staff-dir-filter-control" onchange="this.form.submit()">
+            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Staff</option>
+            <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+            <option value="Inactive" {% if status_filter == 'Inactive' %}selected{% endif %}>Inactive</option>
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 150px;">
+        <label class="staff-dir-filter-label">Designation</label>
+        <select name="designation" class="staff-dir-filter-control" onchange="this.form.submit()">
+            <option value="" {% if not designation_filter %}selected{% endif %}>All Roles</option>
+            {% for d in all_designations %}
+            <option value="{{ d }}" {% if designation_filter == d %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div style="display: flex; gap: 8px; align-items: center;">
+        <button type="submit" class="dark-button" style="height: 38px; min-height: 38px; padding: 0 16px; border-radius: 7px;">Filter</button>
+        <a href="{% url 'payroll:employee-list' %}" class="outline-button" style="height: 38px; min-height: 38px; min-width: auto; padding: 0 14px; border-radius: 7px;">Reset</a>
+    </div>
+</form>
+
+<!-- Staff Table -->
+<div class="staff-dir-card">
+    <div class="staff-dir-card-head">
+        <div class="staff-dir-card-title">
+            <span>Staff Roster</span>
+            <span class="staff-dir-count-pill">{{ total_count }} Staff</span>
+        </div>
+        <span style="font-size: 12px; color: #64748b; font-weight: 600;">Payroll Cycle: {{ salary_month }}</span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table class="staff-dir-table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Staff Name</th>
+                    <th>Designation</th>
+                    <th>Phone</th>
+                    <th>Joined</th>
+                    <th style="text-align: right;">Base Salary (৳)</th>
+                    <th style="text-align: right;">Advance Bal (৳)</th>
+                    <th style="text-align: center;">Status</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in employees %}
+                {% with emp=item.employee sal=item.salary_info %}
+                <tr>
+                    <td style="white-space: nowrap;">
+                        <span class="staff-code-pill">{{ emp.employee_id }}</span>
+                    </td>
+                    <td style="min-width: 210px;">
+                        <div style="display: flex; align-items: center; gap: 11px;">
+                            {% if emp.photo %}
+                            <img src="{{ emp.photo }}" alt="{{ emp.name }}" style="width: 38px; height: 38px; border-radius: 9px; object-fit: cover; border: 1px solid #93c5fd; flex-shrink: 0;">
+                            {% else %}
+                            <div style="width: 38px; height: 38px; border-radius: 9px; background: #eff6ff; color: #1d4ed8; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0; border: 1px solid #bfdbfe;">
+                                {{ emp.name|slice:":2"|upper }}
+                            </div>
+                            {% endif %}
+                            <div>
+                                <a href="{% url 'payroll:employee-detail' emp.id %}" style="font-weight: 700; font-size: 13.5px; color: #0f172a; text-decoration: none; white-space: nowrap;" onmouseover="this.style.color='#2563eb'" onmouseout="this.style.color='#0f172a'">
+                                    {{ emp.name }}
+                                </a>
+                                {% if emp.address %}
+                                <div style="font-size: 11.5px; color: #64748b; margin-top: 1px;">{{ emp.address|truncatechars:38 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td style="white-space: nowrap;">
+                        <span class="staff-role-pill">{{ emp.designation }}</span>
+                    </td>
+                    <td style="white-space: nowrap;">
+                        {% if emp.phone %}
+                        <a href="tel:{{ emp.phone }}" class="staff-phone-link">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                            </svg>
+                            {{ emp.phone }}
+                        </a>
+                        {% else %}
+                        <span style="color: #94a3b8;">-</span>
+                        {% endif %}
+                    </td>
+                    <td style="color: #475569; font-size: 12.5px; white-space: nowrap;">{{ emp.joining_date|date:"M d, Y" }}</td>
+                    <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                        <div style="font-weight: 700; color: #0f172a;">৳{{ emp.monthly_salary|floatformat:2 }}</div>
+                        {% if sal.remaining_salary > 0 %}
+                        <div style="font-size: 11px; color: #b45309; font-weight: 600;">Due: ৳{{ sal.remaining_salary|floatformat:2 }}</div>
+                        {% elif sal.base_salary > 0 %}
+                        <div style="font-size: 11px; color: #15803d; font-weight: 600;">Settled</div>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;">
+                        {% if sal.advance_balance > 0 %}
+                        <span style="display: inline-flex; padding: 2px 8px; border-radius: 6px; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; font-size: 12px; font-weight: 700;">
+                            ৳{{ sal.advance_balance|floatformat:2 }}
+                        </span>
+                        {% else %}
+                        <span style="color: #94a3b8;">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center; white-space: nowrap;">
+                        <span style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+                            {% if emp.status == 'Active' %}background: #dcfce7; color: #166534; border: 1px solid #86efac;
+                            {% else %}background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;{% endif %}">
+                            <span style="width: 6px; height: 6px; border-radius: 50%; background: {% if emp.status == 'Active' %}#16a34a{% else %}#64748b{% endif %};"></span>
+                            {{ emp.status }}
+                        </span>
+                    </td>
+                    <td style="text-align: center; white-space: nowrap;">
+                        <div class="staff-dir-actions">
+                            <a href="{% url 'payroll:employee-detail' emp.id %}" class="staff-dir-btn staff-dir-btn-neutral" title="View Complete Profile">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                                Profile
+                            </a>
+                            <a href="{% url 'payroll:employee-edit' emp.id %}" class="staff-dir-btn staff-dir-btn-neutral" title="Edit Staff Details">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 20h9"></path>
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                                </svg>
+                                Edit
+                            </a>
+                            <a href="{% url 'payroll:payment-create' %}?employee_id={{ emp.id }}" class="staff-dir-btn staff-dir-btn-pay" title="Disburse Payment">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                Pay
+                            </a>
+                            <button
+                                type="button"
+                                class="staff-dir-btn staff-dir-btn-delete delete-employee-row-trigger"
+                                data-delete-url="{% url 'payroll:employee-delete' emp.id %}"
+                                data-name="{{ emp.name }}"
+                                data-code="{{ emp.employee_id }}"
+                                title="Delete Staff Member"
+                            >
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 6h18"></path>
+                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                                </svg>
+                                Delete
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endwith %}
+                {% empty %}
+                <tr>
+                    <td colspan="9" style="padding: 36px 24px; text-align: center; color: #64748b;">
+                        <div style="font-weight: 700; color: #334155; margin-bottom: 4px;">No employees found</div>
+                        <div style="font-size: 12.5px;">Try clearing your search filter or add a new staff member using "+ Add Employee".</div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Delete Staff Modal Dialog -->
+<dialog id="delete-staff-list-dialog" class="stock-dialog" aria-labelledby="delete-staff-list-title" aria-describedby="delete-staff-list-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="delete-staff-list-title" class="stock-dialog-title">Delete Staff Profile?</h2>
+        </div>
+        <p id="delete-staff-list-desc" class="stock-dialog-message">
+            Are you sure you want to permanently delete <strong id="delete-staff-list-target-name"></strong>? This action will permanently remove their attendance calendar, salary calculations, payment transactions, and all KYC documents. This action cannot be undone.
+        </p>
+        <form method="post" action="" id="delete-staff-list-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="delete-staff-list-input" class="stock-dialog-input-label">
+                    To confirm this action, type <strong>YES</strong> in the box below:
+                </label>
+                <input
+                    type="text"
+                    id="delete-staff-list-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                    required
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="delete-staff-list-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button" id="delete-staff-list-confirm" disabled>
+                    <span class="btn-text">Yes, Delete Staff</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(function() {
+    const dialog = document.getElementById("delete-staff-list-dialog");
+    const form = document.getElementById("delete-staff-list-form");
+    const nameTarget = document.getElementById("delete-staff-list-target-name");
+    const input = document.getElementById("delete-staff-list-input");
+    const confirmBtn = document.getElementById("delete-staff-list-confirm");
+    const cancelBtn = document.getElementById("delete-staff-list-cancel");
+
+    if (!dialog || !form || !input || !confirmBtn) return;
+
+    input.addEventListener("input", function() {
+        confirmBtn.disabled = input.value.trim() !== "YES";
+    });
+
+    document.querySelectorAll(".delete-employee-row-trigger").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const deleteUrl = this.getAttribute("data-delete-url");
+            const empName = this.getAttribute("data-name");
+            const empCode = this.getAttribute("data-code");
+
+            form.action = deleteUrl;
+            if (nameTarget) {
+                nameTarget.textContent = `${empName} (${empCode})`;
+            }
+            input.value = "";
+            confirmBtn.disabled = true;
+
+            if (typeof dialog.showModal === "function") {
+                dialog.showModal();
+            } else {
+                dialog.setAttribute("open", "");
+            }
+            setTimeout(() => input.focus(), 50);
+        });
+    });
+
+    if (cancelBtn) {
+        cancelBtn.addEventListener("click", function() {
+            if (typeof dialog.close === "function") {
+                dialog.close();
+            } else {
+                dialog.removeAttribute("open");
+            }
+        });
+    }
+
+    dialog.addEventListener("click", function(e) {
+        const rect = dialog.getBoundingClientRect();
+        if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+            rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+            dialog.close();
+        }
+    });
+})();
+</script>
+{% endblock %}

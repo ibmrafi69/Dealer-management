@@ -1,0 +1,91 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block title %}Setup Business Partner | {{ group.name }}{% endblock %}
+
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Initial Group Configuration</p>
+        <h1>Setup Company Partner for {{ group.name }}</h1>
+        <p class="setup-subtitle">Each business group works with one principal company partner. Configure the company details once to start tracking the monthly ledger.</p>
+    </div>
+</header>
+
+{% if messages %}
+<div class="messages-container" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <div class="setup-message {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div style="max-width: 720px; margin: 20px auto 40px;">
+    <section class="form-panel" style="padding: 28px 32px; background: #ffffff; border-radius: 12px; border: 1px solid #cbd5e1; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);">
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px;">
+            <div style="width: 44px; height: 44px; border-radius: 10px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold;">
+                BP
+            </div>
+            <div>
+                <h2 style="font-size: 16px; margin: 0; color: #0f172a;">Company Partner Profile</h2>
+                <span style="font-size: 12px; color: #64748b;">This information appears in your official statement headers (matching the 100486 reference layout).</span>
+            </div>
+        </div>
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="setup_company" value="1">
+
+            {% if form.non_field_errors %}
+            <div class="form-error" style="margin-bottom: 16px;">
+                {% for err in form.non_field_errors %}<p style="margin: 0;">{{ err }}</p>{% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Partner Code <span style="color: #dc2626;">*</span>
+                    </label>
+                    {{ form.code }}
+                    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">e.g. 100486</span>
+                    {% if form.code.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.code.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Partner / Company Name <span style="color: #dc2626;">*</span>
+                    </label>
+                    {{ form.name }}
+                    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">e.g. Company Full Name</span>
+                    {% if form.name.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.name.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Partner Address
+                    </label>
+                    {{ form.address }}
+                    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">e.g. Aafia Enterprise Ariful Islam</span>
+                    {% if form.address.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.address.errors.0 }}</span>{% endif %}
+                </div>
+
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 12px; font-weight: 650; color: #334155; margin-bottom: 6px;">
+                        Phone Number / Location
+                    </label>
+                    {{ form.phone }}
+                    <span style="font-size: 11px; color: #64748b; display: block; margin-top: 3px;">e.g. Mokrabpur Bazar, Nangalkot, Comilla</span>
+                    {% if form.phone.errors %}<span style="color: #dc2626; font-size: 11.5px; display: block; margin-top: 4px;">{{ form.phone.errors.0 }}</span>{% endif %}
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; padding-top: 16px; border-top: 1px solid #e2e8f0;">
+                <button type="submit" class="dark-button" style="min-height: 42px; padding: 0 24px; font-size: 13.5px;">
+                    Save &amp; Open Ledger Sheet &rarr;
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

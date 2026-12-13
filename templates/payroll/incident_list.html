@@ -1,0 +1,156 @@
+{% extends "base_app.html" %}
+{% block title %}Market Cash Shortages & Incidents | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">SHORTAGE & INCIDENT TRACKER</p>
+        <h1>Market Shortages & Damage Claims</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="dark-button" href="{% url 'payroll:incident-create' %}">+ Report Shortage</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<!-- Summary KPI Cards -->
+<div class="metric-grid summary-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
+    <div class="metric-card">
+        <span>Total Incidents</span>
+        <strong>{{ summary.total_count }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Total Claim Amount</span>
+        <strong style="color: var(--danger, #da1e28);">৳{{ summary.total_amount|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card metric-primary">
+        <span>Pending Investigation</span>
+        <strong style="color: var(--warning, #b25900);">{{ summary.pending_count }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Deducted from Salary</span>
+        <strong style="color: var(--primary, #0f62fe);">{{ summary.deducted_count }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Resolved / Waived</span>
+        <strong style="color: var(--success, #198038);">{{ summary.resolved_count }}</strong>
+    </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="report-filter" style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
+    <div style="flex: 1; min-width: 140px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Staff</label>
+        <select name="employee_id" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="">All Staff</option>
+            {% for e in all_employees %}
+            <option value="{{ e.id }}" {% if emp_id == e.id|stringformat:"i" %}selected{% endif %}>{{ e.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 140px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Category</label>
+        <select name="category" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="all" {% if category == 'all' %}selected{% endif %}>All Categories</option>
+            <option value="Market Cash Shortage" {% if category == 'Market Cash Shortage' %}selected{% endif %}>Market Cash Shortage</option>
+            <option value="Product Damage" {% if category == 'Product Damage' %}selected{% endif %}>Product Damage</option>
+            <option value="Goods Lost" {% if category == 'Goods Lost' %}selected{% endif %}>Goods Lost</option>
+            <option value="Vehicle Accident" {% if category == 'Vehicle Accident' %}selected{% endif %}>Vehicle Accident</option>
+            <option value="Customer Dispute" {% if category == 'Customer Dispute' %}selected{% endif %}>Customer Dispute</option>
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 130px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Status</label>
+        <select name="status" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="all" {% if status == 'all' %}selected{% endif %}>All Statuses</option>
+            <option value="Pending" {% if status == 'Pending' %}selected{% endif %}>Pending Review</option>
+            <option value="Under Investigation" {% if status == 'Under Investigation' %}selected{% endif %}>Under Investigation</option>
+            <option value="Deducted from Salary" {% if status == 'Deducted from Salary' %}selected{% endif %}>Deducted from Salary</option>
+            <option value="Waived" {% if status == 'Waived' %}selected{% endif %}>Waived</option>
+            <option value="Resolved" {% if status == 'Resolved' %}selected{% endif %}>Resolved</option>
+        </select>
+    </div>
+
+    <div>
+        <button type="submit" class="dark-button" style="padding: 7px 14px;">Filter</button>
+        <a href="{% url 'payroll:incident-list' %}" class="outline-button" style="padding: 7px 10px;">Reset</a>
+    </div>
+</form>
+
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; overflow: hidden; margin-bottom: 24px;">
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background: var(--surface-muted, #f1f3f5); text-align: left; color: var(--ink-muted); border-bottom: 1px solid var(--line, #e0e0e0);">
+                    <th style="padding: 10px 12px;">Date</th>
+                    <th style="padding: 10px 12px;">Employee</th>
+                    <th style="padding: 10px 12px;">Category</th>
+                    <th style="padding: 10px 12px;">Incident Title & Notes</th>
+                    <th style="padding: 10px 12px; text-align: right;">Loss (৳)</th>
+                    <th style="padding: 10px 12px; text-align: center;">Status</th>
+                    <th style="padding: 10px 12px; text-align: center;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inc in incidents %}
+                <tr style="border-bottom: 1px solid var(--line-subtle, #ebebeb);">
+                    <td style="padding: 10px 12px; color: var(--ink-muted);">{{ inc.incident_date }}</td>
+                    <td style="padding: 10px 12px;">
+                        <a href="{% url 'payroll:employee-detail' inc.employee_id %}" style="font-weight: 600; color: var(--primary, #0f62fe);">
+                            {{ inc.employee.name }}
+                        </a>
+                        <div style="font-size: 11px; color: var(--ink-subtle);">{{ inc.employee.employee_id }}</div>
+                    </td>
+                    <td style="padding: 10px 12px; font-weight: 600;">{{ inc.category }}</td>
+                    <td style="padding: 10px 12px;">
+                        <strong>{{ inc.title }}</strong>
+                        <div style="font-size: 12px; color: var(--ink-muted);">{{ inc.description|truncatewords:20 }}</div>
+                        {% if inc.action_taken %}
+                        <div style="font-size: 11px; color: var(--primary, #0f62fe); margin-top: 2px;">
+                            Decision: {{ inc.action_taken }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: var(--danger, #da1e28);">
+                        ৳{{ inc.amount|floatformat:2 }}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: center;">
+                        <span style="font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600;
+                            {% if inc.status == 'Deducted from Salary' %}background: var(--danger-soft); color: var(--danger);
+                            {% elif inc.status == 'Resolved' or inc.status == 'Waived' %}background: var(--success-soft); color: var(--success);
+                            {% else %}background: var(--warning-soft); color: var(--warning);{% endif %}">
+                            {{ inc.status }}
+                        </span>
+                    </td>
+                    <td style="padding: 8px 10px; text-align: center;">
+                        {% if inc.status != 'Deducted from Salary' and inc.amount > 0 %}
+                        <a href="{% url 'payroll:incident-deduct' inc.id %}" class="action-btn action-btn-danger" title="Convert shortage to monthly salary deduction">
+                            Deduct from Salary
+                        </a>
+                        {% else %}
+                        <span style="font-size: 11px; color: var(--ink-subtle);">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="padding: 24px; text-align: center; color: var(--ink-subtle);">
+                        No shortage reports found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

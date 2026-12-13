@@ -7,13 +7,58 @@
         <h1>{% if product %}{{ product.name }} Challan History{% else %}Challan-wise Stock History{% endif %}</h1>
         <p class="setup-subtitle">Each entry is a saved stock-receipt challan. Sales, returns, damage, and other inventory movements are not shown here.</p>
     </div>
-    <div class="setup-header-actions"><a class="outline-button" href="{% url 'godown-stock' %}">Back to Godown Stock</a><a class="dark-button" href="{% url 'godown-add-stock' %}">+ Add Stock</a></div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'godown-stock' %}">Back to Godown Stock</a>
+        <a class="dark-button" href="{% url 'godown-add-stock' %}">+ Add Stock</a>
+    </div>
 </header>
 
 {% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
 
 <section class="table-panel">
-    <div class="section-heading"><div><h2>{% if product %}Challans containing this product{% else %}Stock receipt challans{% endif %}</h2><span>{% if product %}Open a challan to view every product received with it.{% else %}Open a challan to view its received products and quantities.{% endif %}</span></div></div>
-    <div class="table-scroll"><table class="data-table godown-history-table"><thead><tr><th>Challan / Reference</th><th>Entry Date</th><th>Products</th><th>Total Quantity</th><th></th></tr></thead><tbody>{% for challan in challans %}<tr><td><strong>{{ challan.reference }}</strong></td><td>{{ challan.entry_date|date:'d M Y' }}</td><td>{{ challan.product_count }} product{{ challan.product_count|pluralize }}</td><td><strong>{{ challan.total_pieces }} PCS</strong></td><td><a class="outline-button" href="{% url 'godown-stock-history-challan' challan.first_receipt_id %}">View challan</a></td></tr>{% empty %}<tr><td colspan="5" class="empty-state">No challan-based stock receipts have been recorded{% if product %} for this product{% endif %}.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="section-heading">
+        <div>
+            <h2>{% if product %}Challans containing this product{% else %}Stock receipt challans{% endif %}</h2>
+            <span>{% if product %}Open a challan to view every product received with it.{% else %}Open a challan to view its received products and quantities.{% endif %}</span>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table godown-history-table">
+            <thead>
+                <tr>
+                    <th>Challan / Reference</th>
+                    <th>Entry Date</th>
+                    <th>Products</th>
+                    <th>Total Quantity</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for challan in challans %}
+                <tr>
+                    <td><strong>{{ challan.reference }}</strong></td>
+                    <td>{{ challan.entry_date|date:'d M Y' }}</td>
+                    <td>{{ challan.product_count }} product{{ challan.product_count|pluralize }}</td>
+                    <td><strong>{{ challan.total_pieces }} PCS</strong></td>
+                    <td style="text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a class="action-btn action-btn-neutral" href="{% url 'godown-stock-history-challan' challan.first_receipt_id %}">View challan</a>
+                            <form method="post" action="{% url 'godown-stock-challan-delete' challan.first_receipt_id %}" style="display:inline; margin:0;" onsubmit="return confirm('Are you sure you want to delete Challan \'{{ challan.reference }}\'?\n\nAll received products in this challan will be removed and godown stock will be automatically recalculated.');">
+                                {% csrf_token %}
+                                <button type="submit" class="action-btn action-btn-danger" title="Delete Challan {{ challan.reference }}">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-state">No challan-based stock receipts have been recorded{% if product %} for this product{% endif %}.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </section>
 {% endblock %}

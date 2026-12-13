@@ -1,4 +1,5 @@
-﻿from django.db import models
+﻿from decimal import Decimal
+from django.db import models
 
 from dealers.models import Dealer
 from dealers.models import Group
@@ -16,6 +17,7 @@ class Damage(models.Model):
     unit_price_snapshot = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     value = models.DecimalField(max_digits=14, decimal_places=2, default=0, editable=False)
+    unit_snapshot = models.CharField(max_length=10, default="PCS", blank=True)
     reason = models.CharField(max_length=255, blank=True)
     related_transaction = models.ForeignKey(
         "sales.SalesTransaction", on_delete=models.SET_NULL, null=True, blank=True, related_name="damages"
@@ -39,6 +41,7 @@ class Damage(models.Model):
                 self.product_name_snapshot = product.name
                 self.category_snapshot = product.category.name
                 self.ctn_size_snapshot = product.ctn_size
+                self.unit_snapshot = getattr(product, "unit_display", "PCS")
             price = product.dealer_price
         if self.related_transaction_id and self.product_id_snapshot is not None:
             item = self.related_transaction.items.filter(
@@ -46,8 +49,15 @@ class Damage(models.Model):
             ).only("sale_price_snapshot").first()
             if item:
                 price = item.sale_price_snapshot
+        if not self.unit_snapshot:
+            self.unit_snapshot = getattr(self.product, "unit_display", "PCS") if self.product_id else "PCS"
         self.unit_price_snapshot = price
-        self.value = self.quantity * price
+        product = self.product
+        if product and getattr(product, "is_ctn_unit", False):
+            piece_price = price / Decimal(self.ctn_size_snapshot or product.ctn_size or 1)
+            self.value = (self.quantity * piece_price).quantize(Decimal("0.01"))
+        else:
+            self.value = (self.quantity * price).quantize(Decimal("0.01"))
         return super().save(*args, **kwargs)
 
 
@@ -97,13 +107,14 @@ class StockTransaction(models.Model):
 
     @classmethod
     def record_sale_item(cls, item):
-        if item.sale_quantity:
+        outgoing_quantity = item.sale_quantity + item.free_product_quantity
+        if outgoing_quantity:
             return cls.objects.create(
                 product=item.product,
                 dealer=item.transaction.dealer,
                 date=item.transaction.date,
                 transaction_type=cls.SALE,
-                quantity=-item.sale_quantity,
+                quantity=-outgoing_quantity,
                 reference=item.transaction.invoice_number,
             )
         return None

@@ -1,9 +1,312 @@
 {% extends "base_app.html" %}
-{% block title %}Credit Management | AAFIA ENTERPRISE{% endblock %}
+{% block title %}Shop Credit Ledger | AAFIA ENTERPRISE{% endblock %}
 {% block content %}
-<header class="app-header"><div><p class="page-kicker">Credit Management</p><h1>Dealer Ledger</h1><p class="dashboard-group-name">{{ current_group.name }}</p></div><div class="setup-header-actions"><a class="dark-button" href="{% url 'dealer-create' %}">+ Add Dealer</a></div></header>
-{% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
-<div class="metric-grid summary-metrics"><div class="metric-card"><span>Total Dealers</span><strong>{{ totals.dealers }}</strong></div><div class="metric-card"><span>Dealers With Due</span><strong>{{ totals.with_due }}</strong></div><div class="metric-card"><span>Clear</span><strong>{{ totals.clear }}</strong></div><div class="metric-card metric-primary"><span>Total Outstanding Due</span><strong>{{ totals.outstanding|floatformat:2 }}</strong></div><div class="metric-card"><span>Payments This Month</span><strong>{{ totals.payments|floatformat:2 }}</strong></div></div>
-<form class="report-filter" method="get"><label>Search dealer<input name="q" value="{{ query }}" placeholder="Shop name, phone, location"></label><label>Route<select name="route"><option value="">All routes</option>{% for route in routes %}<option value="{{ route.id }}"{% if route_id == route.id|stringformat:'s' %} selected{% endif %}>{{ route.route_name }}</option>{% endfor %}</select></label><label>Due status<select name="due"><option value="">All balances</option><option value="due"{% if due_filter == 'due' %} selected{% endif %}>Due</option><option value="clear"{% if due_filter == 'clear' %} selected{% endif %}>Clear</option></select></label><label>Status<select name="status"><option value="active"{% if status_filter == 'active' %} selected{% endif %}>Active</option><option value="inactive"{% if status_filter == 'inactive' %} selected{% endif %}>Inactive</option><option value=""{% if not status_filter %} selected{% endif %}>All statuses</option></select></label><button class="outline-button" type="submit">Filter</button></form>
-<section class="table-panel"><div class="section-heading"><div><p class="page-kicker">{{ current_group.name }}</p><h2>Dealers</h2></div><span>{{ rows|length }} shown</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Dealer / Shop</th><th>Route</th><th>Phone</th><th>Location</th><th>Current Due</th><th>Last Payment</th><th>Status</th><th>Action</th></tr></thead><tbody>{% for row in rows %}<tr><td><strong><a href="{% url 'dealer-detail' row.dealer.id %}">{{ row.dealer.name }}</a></strong></td><td>{{ row.dealer.route.route_name|default:'-' }}</td><td>{{ row.dealer.phone|default:'-' }}</td><td>{{ row.dealer.location|default:row.dealer.address|default:'-' }}</td><td><strong>{{ row.due|floatformat:2 }}</strong></td><td>{% if row.last_payment %}{{ row.last_payment.amount|floatformat:2 }} on {{ row.last_payment.payment_date|date:'d M Y' }}{% else %}-{% endif %}</td><td><span class="status-pill {% if row.due > 0 %}pending{% elif not row.dealer.active %}inactive{% endif %}">{% if not row.dealer.active %}INACTIVE{% elif row.due > 0 %}DUE{% else %}CLEAR{% endif %}</span></td><td><a class="outline-button" href="{% url 'dealer-detail' row.dealer.id %}">View</a></td></tr>{% empty %}<tr><td colspan="8" class="empty-state">No dealers match these filters.</td></tr>{% endfor %}</tbody></table></div></section>
+<header class="app-header">
+    <div>
+        <p class="page-kicker">CREDIT MANAGEMENT</p>
+        <h1>Shop Credit Ledger</h1>
+        <p class="dashboard-group-name">Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="dark-button" href="{% url 'dealer-create' %}">+ Add Shop</a>
+        <a class="dark-button" href="{% url 'credit-entry' %}">+ Add Credit</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="metric-grid summary-metrics">
+    <div class="metric-card">
+        <span>Total Shops</span>
+        <strong>{{ totals.dealers }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Shops With Due</span>
+        <strong>{{ totals.with_due }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Shops With Zero Due</span>
+        <strong>{{ totals.clear }}</strong>
+    </div>
+    <div class="metric-card metric-primary">
+        <span>Total Outstanding Due</span>
+        <strong>{{ totals.outstanding|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Total Credit Given</span>
+        <strong>{{ totals.total_credit|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Total Payments Received</span>
+        <strong>{{ totals.total_payments|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Payments This Month</span>
+        <strong>{{ totals.payments|floatformat:2 }}</strong>
+    </div>
+</div>
+
+<form class="report-filter" method="get">
+    <label>
+        Search shop
+        <input name="q" value="{{ query }}" placeholder="Shop name, phone, shop code, location">
+    </label>
+    <label>
+        Business Group
+        <select name="group">
+            <option value="">All Groups (Every Shop)</option>
+            <option value="all_only"{% if selected_group_id == 'all_only' %} selected{% endif %}>Universal (All Groups Only)</option>
+            {% for g in all_groups %}
+            <option value="{{ g.id }}"{% if selected_group_id == g.id|stringformat:'s' %} selected{% endif %}>{{ g.name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label>
+        Route
+        <select name="route">
+            <option value="">All routes</option>
+            {% for route in routes %}
+            <option value="{{ route.id }}"{% if route_id == route.id|stringformat:'s' %} selected{% endif %}>{{ route.route_name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label>
+        Due status
+        <select name="due">
+            <option value="">All balances</option>
+            <option value="due"{% if due_filter == 'due' %} selected{% endif %}>With Due</option>
+            <option value="zero"{% if due_filter == 'zero' or due_filter == 'clear' %} selected{% endif %}>Zero Due</option>
+            <option value="overpaid"{% if due_filter == 'overpaid' %} selected{% endif %}>Overpaid / Credit Balance</option>
+        </select>
+    </label>
+    <label>
+        Shop status
+        <select name="status">
+            <option value="active"{% if status_filter == 'active' %} selected{% endif %}>Active</option>
+            <option value="inactive"{% if status_filter == 'inactive' %} selected{% endif %}>Inactive</option>
+            <option value="all"{% if status_filter == 'all' or not status_filter %} selected{% endif %}>All statuses</option>
+        </select>
+    </label>
+    <button class="outline-button" type="submit">Filter</button>
+</form>
+
+<section class="table-panel">
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">Universal Enterprise</p>
+            <h2>Shops</h2>
+        </div>
+        <span>{{ rows|length }} shop{{ rows|length|pluralize }} shown</span>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table shop-ledger-table">
+            <thead>
+                <tr>
+                    <th>Shop Name / Code</th>
+                    <th>Route</th>
+                    <th>Phone</th>
+                    <th>Location</th>
+                    <th>Current Due</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>
+                        <div class="shop-name-cell">
+                            <strong><a href="{% url 'dealer-detail' row.dealer.id %}">{{ row.dealer.name }}</a></strong>
+                            <div style="display: flex; gap: 6px; align-items: center; margin-top: 2px;">
+                                <small class="shop-code-badge">{{ row.dealer.code }}</small>
+                                {% if row.dealer.is_all_groups %}
+                                <span class="status-pill active" style="font-size: 10px; padding: 1px 6px; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; font-weight: 700;">All Groups</span>
+                                {% else %}
+                                <span class="status-pill" style="font-size: 10px; padding: 1px 6px; background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; font-weight: 600;">{{ row.dealer.group.name }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{ row.dealer.route.route_name|default:'-' }}</td>
+                    <td>{{ row.dealer.phone|default:'-' }}</td>
+                    <td>{{ row.dealer.location|default:row.dealer.address|default:'-' }}</td>
+                    <td>
+                        <strong class="{% if row.due > 0 %}text-due{% else %}text-clear{% endif %}">
+                            {{ row.due|floatformat:2 }}
+                        </strong>
+                    </td>
+                    <td>
+                        <div class="status-stack">
+                            {% if not row.dealer.active %}
+                            <span class="status-pill inactive">INACTIVE</span>
+                            {% elif row.due > 0 %}
+                            <span class="status-pill pending">DUE</span>
+                            {% else %}
+                            <span class="status-pill active">CLEAR</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="action-btn-group">
+                            <a class="action-btn action-btn-neutral" href="{% url 'dealer-detail' row.dealer.id %}" title="View Shop Details &amp; Ledger">Ledger</a>
+                            <a class="action-btn action-btn-neutral" href="{% url 'dealer-edit' row.dealer.id %}" title="Edit Shop Details">Edit</a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="empty-state">No shops match these filters.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Danger Zone: Reset Credit Data -->
+<section class="danger-zone-card">
+    <div class="danger-zone-info">
+        <h4>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Danger Zone &bull; Reset All Credit Data</span>
+        </h4>
+        <p>Permanently delete all shops, credit memos, manual credits, and payment records in the active group. Requires typed confirmation.</p>
+    </div>
+    <button type="button" class="danger-button reset-trigger-btn" id="reset-credit-btn" title="Reset all credit data and shops for this group">
+        <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"></path>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            <line x1="10" y1="11" x2="10" y2="17"></line>
+            <line x1="14" y1="11" x2="14" y2="17"></line>
+        </svg>
+        <span>Reset All Credit Data</span>
+    </button>
+</section>
+
+<dialog id="reset-credit-dialog" class="stock-dialog" aria-labelledby="reset-credit-title" aria-describedby="reset-credit-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="reset-credit-title" class="stock-dialog-title">Reset All Credit Data?</h2>
+        </div>
+        <p id="reset-credit-desc" class="stock-dialog-message">
+            This action will permanently delete all shops, credit memos, manual credits, and payment records in the currently active business group.
+        </p>
+        <form method="post" action="{% url 'credit-reset' %}" id="reset-credit-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="reset-credit-input" class="stock-dialog-input-label">To confirm this action, type YES in the box below.</label>
+                <input
+                    type="text"
+                    id="reset-credit-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="reset-credit-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button stock-dialog-confirm" id="reset-credit-confirm" disabled>
+                    <span class="btn-text">Reset All Credit Data</span>
+                    <span class="btn-spinner" hidden aria-hidden="true"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const triggerBtn = document.getElementById("reset-credit-btn");
+    const dialog = document.getElementById("reset-credit-dialog");
+    const cancelBtn = document.getElementById("reset-credit-cancel");
+    const confirmBtn = document.getElementById("reset-credit-confirm");
+    const confirmInput = document.getElementById("reset-credit-input");
+    const form = document.getElementById("reset-credit-form");
+
+    if (!triggerBtn || !dialog || !cancelBtn || !confirmBtn || !form || !confirmInput) return;
+
+    const updateConfirmState = () => {
+        confirmBtn.disabled = confirmInput.value.trim() !== "YES";
+    };
+
+    const resetState = () => {
+        confirmInput.value = "";
+        confirmBtn.disabled = true;
+    };
+
+    const openDialog = () => {
+        resetState();
+        if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute("open", "");
+        }
+        setTimeout(() => confirmInput.focus(), 50);
+    };
+
+    const closeDialog = () => {
+        if (typeof dialog.close === "function") {
+            dialog.close();
+        } else {
+            dialog.removeAttribute("open");
+        }
+        resetState();
+    };
+
+    triggerBtn.addEventListener("click", openDialog);
+    cancelBtn.addEventListener("click", closeDialog);
+    confirmInput.addEventListener("input", updateConfirmState);
+    confirmInput.addEventListener("keyup", updateConfirmState);
+    confirmInput.addEventListener("change", updateConfirmState);
+
+    dialog.addEventListener("close", resetState);
+    dialog.addEventListener("cancel", resetState);
+    dialog.addEventListener("click", (e) => {
+        const rect = dialog.getBoundingClientRect();
+        if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+            rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+            closeDialog();
+        }
+    });
+
+    let isSubmitting = false;
+    form.addEventListener("submit", (e) => {
+        if (confirmInput.value.trim() !== "YES") {
+            e.preventDefault();
+            confirmBtn.disabled = true;
+            return false;
+        }
+        if (isSubmitting) {
+            e.preventDefault();
+            return false;
+        }
+        isSubmitting = true;
+        confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+        confirmInput.disabled = true;
+        const btnText = confirmBtn.querySelector(".btn-text");
+        if (btnText) btnText.textContent = "Clearing credit data...";
+    });
+})();
+</script>
 {% endblock %}

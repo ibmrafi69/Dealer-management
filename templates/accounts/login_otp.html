@@ -1,0 +1,47 @@
+{% extends "accounts/auth_base.html" %}
+{% load static %}
+
+{% block title %}Sign in with Email Code &bull; Aafia Enterprise{% endblock %}
+{% block flash_max_width %}440px{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+    <div class="auth-header">
+        <div class="auth-brand-badge">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+        </div>
+        <h1 class="auth-title">Sign in with email code</h1>
+        <p class="auth-subtitle">We will send a 6-digit login code directly to your email</p>
+    </div>
+
+    {% if form.non_field_errors %}
+    <div class="auth-alert auth-alert-error" role="alert">
+        {% for error in form.non_field_errors %}
+            <span>{{ error }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post" class="auth-form" novalidate>
+        {% csrf_token %}
+
+        <div class="form-group">
+            <label for="id_email" class="form-label">Account Email Address</label>
+            {{ form.email }}
+            {% if form.email.errors %}
+            <span class="field-error">{{ form.email.errors.0 }}</span>
+            {% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Send 6-Digit Code &rarr;</button>
+    </form>
+
+    <div class="auth-footer">
+        <p>Prefer password? <a href="{% url 'login' %}" class="auth-link">Sign in with password</a></p>
+        <p class="auth-back-link"><a href="{% url 'landing' %}">&larr; Return to Overview</a></p>
+    </div>
+</div>
+{% endblock %}

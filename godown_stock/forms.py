@@ -4,25 +4,22 @@ from django.utils import timezone
 
 from .models import GodownStockReceipt
 
-from products.models import Product
+from products.models import Product, product_sort_key, sort_products_canonical
 
 
 def active_products_for_group(group):
     """Return active products in the same category-first order as the stock UI."""
-    products = list(Product.objects.filter(group=group, active=True).select_related("category"))
-    category_order = {
-        category_id: index
-        for index, category_id in enumerate(
-            Product.objects.filter(group=group).values_list("category_id", flat=True).distinct()
-        )
-    }
-    return sorted(products, key=lambda product: (category_order.get(product.category_id, len(category_order)), product.name.lower()))
+    return sort_products_canonical(
+        Product.objects.filter(group=group, active=True).select_related("category"),
+        group=group,
+    )
 
 
 def product_choices_for_group(group, products):
+    categories = group.categories.filter(active=True).order_by("name", "id")
     return [("", "Select product")] + [
-        (category.name, [(product.pk, product.name) for product in products if product.category_id == category.id])
-        for category in group.categories.filter(active=True)
+        (category.name, [(product.pk, f"[{product.code}] {product.name}" if product.code else product.name) for product in products if product.category_id == category.id])
+        for category in categories
         if any(product.category_id == category.id for product in products)
     ]
 

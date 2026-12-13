@@ -1,0 +1,215 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block title %}Business Partner Ledger | {{ group.name }}{% endblock %}
+
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Partner Accounting &amp; Statements</p>
+        <h1>Business Partner Ledger</h1>
+        <p class="setup-subtitle">Independent group ledger for business partners, purchases, payments, and statement tracking.</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="dark-button" href="{% url 'partner-create' %}">+ Add Business Partner</a>
+        <a class="outline-button" href="{% url 'partner-transaction-create' %}">+ New Transaction</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="messages-container" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <div class="setup-message {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Summary Metrics Cards -->
+<section class="dashboard-metrics-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div class="metric-card">
+        <span class="metric-label">Total Partners</span>
+        <strong class="metric-value">{{ metrics.total_partners }}</strong>
+        <span class="metric-help">{{ metrics.total_active_partners }} active in {{ group.name }}</span>
+    </div>
+    <div class="metric-card">
+        <span class="metric-label">Total Receivable (Owed to Us)</span>
+        <strong class="metric-value" style="color: #059669;">+Tk. {{ metrics.total_receivable|floatformat:2 }}</strong>
+        <span class="metric-help">Partners with positive balance (+)</span>
+    </div>
+    <div class="metric-card">
+        <span class="metric-label">Total Payable (We Owe)</span>
+        <strong class="metric-value" style="color: #dc2626;">&minus;Tk. {{ metrics.total_payable|floatformat:2 }}</strong>
+        <span class="metric-help">Partners with negative balance (&minus;)</span>
+    </div>
+    <div class="metric-card">
+        <span class="metric-label">Transactions This Month</span>
+        <strong class="metric-value">{{ metrics.tx_this_month }}</strong>
+        <span class="metric-help">Activity recorded in current month</span>
+    </div>
+</section>
+
+<!-- Filter & Search Bar -->
+<section class="form-panel" style="margin-bottom: 24px; padding: 16px 20px;">
+    <form method="get" action="{% url 'partner-dashboard' %}" class="filter-form" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+        <div style="flex: 2; min-width: 200px;">
+            <label style="display: block; font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Search Partner / Document</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Search by name, code, phone, doc no..." class="form-control" style="width: 100%; min-height: 38px;">
+        </div>
+        <div style="flex: 1; min-width: 140px;">
+            <label style="display: block; font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Balance Status</label>
+            <select name="balance_status" class="form-control" style="width: 100%; min-height: 38px;">
+                <option value="">All Balances</option>
+                <option value="positive"{% if balance_filter == 'positive' %} selected{% endif %}>Positive / Receivable (+)</option>
+                <option value="negative"{% if balance_filter == 'negative' %} selected{% endif %}>Negative / Payable (&minus;)</option>
+                <option value="zero"{% if balance_filter == 'zero' %} selected{% endif %}>Zero Balance (0)</option>
+            </select>
+        </div>
+        <div style="flex: 1; min-width: 120px;">
+            <label style="display: block; font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Partner Status</label>
+            <select name="status" class="form-control" style="width: 100%; min-height: 38px;">
+                <option value="">All Status</option>
+                <option value="active"{% if status_filter == 'active' %} selected{% endif %}>Active</option>
+                <option value="inactive"{% if status_filter == 'inactive' %} selected{% endif %}>Inactive</option>
+            </select>
+        </div>
+        <div style="flex: 1; min-width: 140px;">
+            <label style="display: block; font-size: 11.5px; font-weight: 600; color: #475569; margin-bottom: 4px;">Transaction Type</label>
+            <select name="type" class="form-control" style="width: 100%; min-height: 38px;">
+                <option value="">All Doc Types</option>
+                {% for code, label in doc_types %}
+                <option value="{{ code }}"{% if tx_type_filter == code %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <button type="submit" class="dark-button" style="min-height: 38px; padding: 0 16px;">Filter</button>
+            <a href="{% url 'partner-dashboard' %}" class="outline-button" style="min-height: 38px; padding: 0 14px;">Reset</a>
+        </div>
+    </form>
+</section>
+
+<!-- Business Partners List -->
+<section class="table-panel" style="margin-bottom: 32px;">
+    <div class="section-heading" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div>
+            <h2 style="font-size: 16px; margin: 0;">Business Partners Directory</h2>
+            <span style="font-size: 12px; color: #64748b;">Click on any partner name to open its detailed ledger and statement.</span>
+        </div>
+        <span class="status-pill info">{{ partner_rows|length }} Partner{{ partner_rows|length|pluralize }}</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th style="width: 120px;">Partner Code</th>
+                    <th>Partner / Company Name</th>
+                    <th>Phone</th>
+                    <th>Address</th>
+                    <th style="text-align: center; width: 90px;">Status</th>
+                    <th style="text-align: right; width: 160px;">Current Balance</th>
+                    <th style="text-align: center; width: 220px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in partner_rows %}
+                <tr>
+                    <td><strong style="color: #2563eb; font-size: 12px;">{{ row.partner.code }}</strong></td>
+                    <td>
+                        <a href="{% url 'partner-detail' row.partner.pk %}" style="font-weight: 650; color: #0f172a; text-decoration: none; font-size: 13px;">
+                            {{ row.partner.name }} &rarr;
+                        </a>
+                    </td>
+                    <td>{{ row.partner.phone|default:'-' }}</td>
+                    <td style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ row.partner.address|default:'-' }}</td>
+                    <td style="text-align: center;">
+                        {% if row.partner.is_active %}
+                        <span class="status-pill success" style="font-size: 11px;">Active</span>
+                        {% else %}
+                        <span class="status-pill warning" style="font-size: 11px;">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: right; font-weight: 700; font-family: monospace, sans-serif; font-size: 13px;">
+                        {% if row.balance > 0 %}
+                        <span style="color: #059669;">+Tk. {{ row.balance|floatformat:2 }}</span>
+                        {% elif row.balance < 0 %}
+                        <span style="color: #dc2626;">&minus;Tk. {{ row.balance|slice:'1:'|default:row.balance|floatformat:2 }}</span>
+                        {% else %}
+                        <span style="color: #64748b;">Tk. 0.00</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a href="{% url 'partner-detail' row.partner.pk %}" class="action-btn action-btn-neutral">Ledger</a>
+                            <a href="{% url 'partner-transaction-create' %}?partner_id={{ row.partner.pk }}" class="action-btn action-btn-primary">+ Tx</a>
+                            <a href="{% url 'partner-edit' row.partner.pk %}" class="action-btn action-btn-neutral">Edit</a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 32px 16px; color: #64748b;">
+                        <p style="margin-bottom: 12px; font-size: 14px;">No business partners found matching your criteria.</p>
+                        <a href="{% url 'partner-create' %}" class="dark-button sm">+ Add First Partner</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Recent Transactions -->
+{% if recent_transactions %}
+<section class="table-panel">
+    <div class="section-heading" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div>
+            <h2 style="font-size: 16px; margin: 0;">Recent Transactions</h2>
+            <span style="font-size: 12px; color: #64748b;">Latest transactions recorded across {{ group.name }} partners.</span>
+        </div>
+        <a href="{% url 'partner-transaction-create' %}" class="dark-button sm">+ New Transaction</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th style="width: 95px;">Date</th>
+                    <th style="width: 120px;">Doc Number</th>
+                    <th>Partner</th>
+                    <th style="width: 150px;">Type</th>
+                    <th>Narration</th>
+                    <th style="text-align: right; width: 110px;">Debit (Tk.)</th>
+                    <th style="text-align: right; width: 110px;">Credit (Tk.)</th>
+                    <th style="width: 120px;">Bank / Cash</th>
+                    <th style="text-align: center; width: 80px;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in recent_transactions %}
+                <tr>
+                    <td>{{ tx.date|date:"d.m.Y" }}</td>
+                    <td><strong style="color: #2563eb; font-size: 12px;">{{ tx.document_number }}</strong></td>
+                    <td><a href="{% url 'partner-detail' tx.partner_id %}" style="color: #0f172a; text-decoration: none; font-weight: 600;">{{ tx.partner.name }}</a></td>
+                    <td><span class="status-pill info" style="font-size: 10.5px;">{{ tx.get_document_type_display }}</span></td>
+                    <td style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ tx.narration|default:'-' }}</td>
+                    <td style="text-align: right; font-family: monospace, sans-serif; font-weight: 600; color: #059669;">
+                        {% if tx.debit > 0 %}{{ tx.debit|floatformat:2 }}{% else %}-{% endif %}
+                    </td>
+                    <td style="text-align: right; font-family: monospace, sans-serif; font-weight: 600; color: #dc2626;">
+                        {% if tx.credit > 0 %}{{ tx.credit|floatformat:2 }}{% else %}-{% endif %}
+                    </td>
+                    <td>{{ tx.bank_cash|default:'-' }}</td>
+                    <td style="text-align: center;">
+                        <a href="{% url 'partner-transaction-edit' tx.pk %}" class="action-btn action-btn-neutral">Edit</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% endblock %}
+

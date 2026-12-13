@@ -1,0 +1,1968 @@
+{% extends "base_app.html" %}
+{% block title %}{{ employee.name }} ({{ employee.employee_id }}) | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">EMPLOYEE PROFILE</p>
+        <h1>{{ employee.name }}</h1>
+        <p class="dashboard-group-name">{{ employee.employee_id }} &bull; {{ employee.designation }} &bull; Universal Enterprise</p>
+    </div>
+    <div class="setup-header-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" class="dark-button" onclick="openQuickPaymentModal()" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+            <span>+ Add Payment</span>
+        </button>
+        <a class="secondary-button" href="{% url 'payroll:advance-create' %}?employee_id={{ employee.id }}">+ Give Advance</a>
+        <a class="secondary-button" href="{% url 'payroll:deduction-create' %}?employee_id={{ employee.id }}&month={{ salary_month }}">+ Deduct</a>
+        <a class="outline-button" href="{% url 'payroll:salary-slip' employee.id salary_month %}">📄 Payslip</a>
+        <a class="outline-button" href="{% url 'payroll:employee-edit' employee.id %}">Edit Profile</a>
+        <form method="post" action="{% url 'payroll:employee-toggle-status' employee.id %}" style="display: inline;">
+            {% csrf_token %}
+            <button type="submit" class="outline-button" onclick="return confirm('Change status of {{ employee.name }} to {% if employee.status == 'Active' %}Inactive{% else %}Active{% endif %}?');">
+                Mark {% if employee.status == 'Active' %}Inactive{% else %}Active{% endif %}
+            </button>
+        </form>
+    </div>
+</header>
+
+<!-- Real-time Live Toast Notification Banner -->
+<div id="live-toast-banner" style="display: none; position: fixed; top: 24px; right: 28px; z-index: 999999; background: #0f62fe; color: #ffffff; padding: 12px 22px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); font-size: 13px; font-weight: 700; align-items: center; gap: 8px; transition: opacity 0.3s ease;">
+    <span id="live-toast-text">Success</span>
+</div>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<!-- Staff Information Banner -->
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 8px; padding: 20px 24px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+    <div style="display: flex; align-items: center; gap: 18px;">
+        {% if employee.photo %}
+        <div style="width: 58px; height: 58px; border-radius: 12px; overflow: hidden; border: 2px solid #0f62fe; box-shadow: 0 2px 6px rgba(15,98,254,0.25); flex-shrink: 0; background: #e0e7ff;">
+            <img src="{{ employee.photo }}" alt="{{ employee.name }}" style="width: 100%; height: 100%; object-fit: cover;">
+        </div>
+        {% else %}
+        <div style="width: 58px; height: 58px; border-radius: 12px; background: linear-gradient(135deg, #0f62fe 0%, #0043ce 100%); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; box-shadow: 0 2px 6px rgba(15,98,254,0.25); flex-shrink: 0;">
+            {{ employee.name|slice:":2"|upper }}
+        </div>
+        {% endif %}
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h2 style="margin: 0; font-size: 20px; font-weight: 700; color: var(--ink-strong);">{{ employee.name }}</h2>
+                <span style="font-family: var(--font-mono); font-size: 12px; background: var(--surface-muted); padding: 3px 9px; border-radius: 6px; font-weight: 700; border: 1px solid var(--line);">{{ employee.employee_id }}</span>
+                <span style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700;
+                    {% if employee.status == 'Active' %}background: #defbe6; color: #198038; border: 1px solid #a7f0ba;
+                    {% else %}background: #f4f4f4; color: #6e6e6e; border: 1px solid #e0e0e0;{% endif %}">
+                    <span style="width: 6px; height: 6px; border-radius: 50%; background: {% if employee.status == 'Active' %}#198038{% else %}#8d8d8d{% endif %};"></span>
+                    {{ employee.status }}
+                </span>
+            </div>
+            <div style="font-size: 13px; color: var(--ink-muted); margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap;">
+                <span>💼 <strong>{{ employee.designation }}</strong></span>
+                <span>📞 {{ employee.phone }}</span>
+                <span>📅 Joined: {{ employee.joining_date }}</span>
+            </div>
+            {% if employee.address %}
+            <div style="font-size: 12px; color: var(--ink-subtle); margin-top: 3px;">
+                📍 {{ employee.address }}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Month Switcher for this Profile -->
+    <form method="get" style="display: flex; align-items: center; gap: 8px; background: var(--surface-subtle, #f8fafc); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line);">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <label style="font-size: 12px; font-weight: 700; color: var(--ink-muted);">Salary Month:</label>
+        <input type="month" name="month" value="{{ salary_month }}" class="form-input" onchange="this.form.submit()" style="padding: 5px 8px; font-size: 12px; font-weight: 600;">
+    </form>
+</div>
+
+<!-- 5 Financial Stat Cards -->
+<div class="metric-grid summary-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px;">
+    <div class="metric-card" style="border-radius: 8px; padding: 16px; border: 1px solid var(--line, #e2e8f0); background: #ffffff;">
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Base Monthly Salary</span>
+        <strong id="metric-base-salary" style="font-size: 20px; font-weight: 700; color: var(--ink-strong); margin-top: 4px; display: block;">৳{{ month_summary.base_salary|floatformat:2 }}</strong>
+        <small id="metric-per-day-info" style="color: var(--ink-subtle); font-size: 11px;">৳{{ month_summary.per_day_salary|floatformat:2 }}/day ({{ month_summary.working_days }} working days · {{ month_summary.total_fridays }} Fridays off)</small>
+    </div>
+    <div class="metric-card" style="border-radius: 8px; padding: 16px; border: 1px solid #a7f0ba; background: #f6ffed;">
+        <span style="font-size: 12px; font-weight: 600; color: #198038;">Paid This Month</span>
+        <strong id="metric-paid-month" style="font-size: 20px; font-weight: 700; color: #198038; margin-top: 4px; display: block;">৳{{ month_summary.total_paid|floatformat:2 }}</strong>
+        <small style="color: #2b7a3a; font-size: 11px;">Disbursed for {{ salary_month }}</small>
+    </div>
+    <div class="metric-card" style="border-radius: 8px; padding: 16px; border: 1px solid var(--line, #e2e8f0); background: #ffffff;">
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Remaining Due ({{ salary_month }})</span>
+        <strong id="metric-remaining-due" style="font-size: 20px; font-weight: 700; margin-top: 4px; display: block; color: {% if month_summary.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+            ৳{{ month_summary.remaining_salary|floatformat:2 }}
+        </strong>
+        <small style="color: var(--ink-subtle); font-size: 11px;">Payable balance</small>
+    </div>
+    <div class="metric-card" style="border-radius: 8px; padding: 16px; border: 1px solid var(--line, #e2e8f0); background: #ffffff;">
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Outstanding Advance Loan</span>
+        <strong id="metric-advance-balance" style="font-size: 20px; font-weight: 700; margin-top: 4px; display: block; color: {% if advance_summary.advance_balance > 0 %}#b25900{% else %}var(--ink-subtle){% endif %};">
+            ৳{{ advance_summary.advance_balance|floatformat:2 }}
+        </strong>
+        <small style="color: var(--ink-subtle); font-size: 11px;">Loan principal balance</small>
+    </div>
+    <div class="metric-card" style="border-radius: 8px; padding: 16px; border: 1px solid var(--line, #e2e8f0); background: #ffffff;">
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Total Deductions ({{ salary_month }})</span>
+        <strong id="metric-total-deductions" style="font-size: 20px; font-weight: 700; margin-top: 4px; display: block; color: var(--danger, #da1e28);">৳{{ month_summary.total_deductions|floatformat:2 }}</strong>
+        <small id="metric-absent-subtitle" style="color: var(--danger, #da1e28); font-size: 11px; display: block;">Absent: ৳{{ month_summary.absent_deduction|floatformat:2 }}</small>
+        <small id="metric-overtime-subtitle" style="color: #198038; font-size: 11px; display: block; font-weight: 600; {% if month_summary.overtime_pay == 0 %}display: none;{% endif %}">OT / Friday: +৳{{ month_summary.overtime_pay|floatformat:2 }}</small>
+    </div>
+</div>
+
+<!-- Profile Modern Segmented Navigation Tabs -->
+<style>
+    .profile-tabs-wrapper {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 24px;
+        padding: 8px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+    }
+    .profile-tab-item {
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 7px;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #334155;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    .profile-tab-item:hover {
+        background: #eff6ff;
+        border-color: #3b82f6;
+        color: #1d4ed8;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+        transform: translateY(-1px);
+    }
+    .profile-tab-item.active {
+        background: #dbeafe;
+        border-color: #2563eb;
+        color: #1e40af;
+        font-weight: 700;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.16);
+    }
+    .profile-tab-count {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 10px;
+        background: #e2e8f0;
+        color: #475569;
+    }
+    .profile-tab-item:hover .profile-tab-count,
+    .profile-tab-item.active .profile-tab-count {
+        background: rgba(37, 99, 235, 0.14);
+        color: #1d4ed8;
+    }
+</style>
+<div class="profile-tabs-wrapper">
+    <a href="?tab=overview&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'overview' %} active{% endif %}">
+        <span>📊 Overview</span>
+    </a>
+
+    <a href="?tab=attendance&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'attendance' %} active{% endif %}">
+        <span>📅 Attendance Calendar</span>
+        <span id="nav-tab-attendance-badge" style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 12px; {% if attendance_data.absent_count > 0 %}background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e;{% else %}background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f;{% endif %}">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: {% if attendance_data.absent_count > 0 %}#cf1322{% else %}#389e0d{% endif %};"></span>
+            {{ attendance_data.present_count }} Present{% if attendance_data.absent_count > 0 %} · {{ attendance_data.absent_count }} Absent{% endif %}
+        </span>
+    </a>
+
+    <a href="?tab=salaries&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'salaries' %} active{% endif %}">
+        <span>💵 Salary History</span>
+        <span class="profile-tab-count">{{ monthly_history|length }}</span>
+    </a>
+
+    <a href="?tab=payments&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'payments' %} active{% endif %}">
+        <span>💳 Payments</span>
+        <span id="nav-tab-payments-count" class="profile-tab-count">{{ payments|length }}</span>
+    </a>
+
+    <a href="?tab=advances&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'advances' %} active{% endif %}">
+        <span>🏦 Advances &amp; Deductions</span>
+    </a>
+
+    <a href="?tab=incidents&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'incidents' %} active{% endif %}">
+        <span>⚠️ Shortages &amp; Incidents</span>
+        <span class="profile-tab-count" style="{% if incidents %}background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e;{% endif %}">{{ incidents|length }}</span>
+    </a>
+
+    <a href="?tab=documents&month={{ salary_month }}" class="profile-tab-item{% if active_tab == 'documents' %} active{% endif %}">
+        <span>📁 Personal Documents</span>
+        <span class="profile-tab-count">{{ documents|length }}</span>
+    </a>
+</div>
+
+<!-- Tab 1: Overview -->
+{% if active_tab == 'overview' %}
+<div style="display: grid; grid-template-columns: 3fr 2fr; gap: 20px;">
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 18px;">
+        <h3 style="font-size: 14px; font-weight: 700; margin: 0 0 14px 0; color: var(--ink-strong);">
+            Month Settlement Breakdown: {{ salary_month }}
+        </h3>
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr style="border-bottom: 1px solid var(--line-subtle); padding: 8px 0;">
+                <td style="padding: 8px 0; color: var(--ink-muted);">Base Monthly Salary</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600;">৳{{ month_summary.base_salary|floatformat:2 }}</td>
+            </tr>
+            <tr id="breakdown-overtime-row" style="border-bottom: 1px solid var(--line-subtle); {% if month_summary.overtime_days == 0 %}display: none;{% endif %} background: #f6ffed;">
+                <td id="breakdown-overtime-text" style="padding: 8px 6px; color: #198038; font-weight: 600;">
+                    ⚡ Friday / Holiday Overtime ({{ month_summary.overtime_days }} days @ ৳{{ month_summary.per_day_salary|floatformat:2 }}/day)
+                </td>
+                <td id="breakdown-overtime-amount" style="padding: 8px 6px; text-align: right; color: #198038; font-weight: 700;">+৳{{ month_summary.overtime_pay|floatformat:2 }}</td>
+            </tr>
+            <tr id="breakdown-absent-row" style="border-bottom: 1px solid var(--line-subtle); {% if month_summary.absent_days == 0 %}display: none;{% endif %}">
+                <td id="breakdown-absent-text" style="padding: 8px 0; color: var(--danger, #da1e28);">
+                    Absenteeism Deduction ({{ month_summary.absent_days }} days @ ৳{{ month_summary.per_day_salary|floatformat:2 }}/day)
+                </td>
+                <td id="breakdown-absent-amount" style="padding: 8px 0; text-align: right; color: var(--danger, #da1e28); font-weight: 600;">-৳{{ month_summary.absent_deduction|floatformat:2 }}</td>
+            </tr>
+            {% if month_summary.manual_deductions > 0 %}
+            <tr style="border-bottom: 1px solid var(--line-subtle);">
+                <td style="padding: 8px 0; color: var(--danger, #da1e28);">Other Deductions ({{ month_summary.deduction_count }} entries)</td>
+                <td style="padding: 8px 0; text-align: right; color: var(--danger, #da1e28);">-৳{{ month_summary.manual_deductions|floatformat:2 }}</td>
+            </tr>
+            {% endif %}
+            <tr style="border-bottom: 1px solid var(--line-subtle);">
+                <td style="padding: 8px 0; font-weight: 700;">Net Payable Amount</td>
+                <td id="breakdown-net-payable" style="padding: 8px 0; text-align: right; font-weight: 700; color: var(--primary, #0f62fe);">৳{{ month_summary.net_payable|floatformat:2 }}</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--line-subtle);">
+                <td style="padding: 8px 0; color: var(--success, #198038);">Total Disbursed ({{ month_summary.payment_count }} installments)</td>
+                <td id="breakdown-total-paid" style="padding: 8px 0; text-align: right; font-weight: 700; color: var(--success, #198038);">৳{{ month_summary.total_paid|floatformat:2 }}</td>
+            </tr>
+            <tr style="background: var(--surface-muted); font-weight: 700;">
+                <td style="padding: 10px 8px;">Remaining Balance Due</td>
+                <td id="breakdown-remaining-balance" style="padding: 10px 8px; text-align: right; color: {% if month_summary.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %}; font-size: 15px;">
+                    ৳{{ month_summary.remaining_salary|floatformat:2 }}
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 18px;">
+        <h3 style="font-size: 14px; font-weight: 700; margin: 0 0 14px 0; color: var(--ink-strong);">
+            Staff Profile Notes & Info
+        </h3>
+        <p style="font-size: 13px; color: var(--ink); line-height: 1.6; margin-bottom: 14px;">
+            <strong>Emergency Contact:</strong> {{ employee.phone }}<br/>
+            <strong>Address:</strong> {{ employee.address|default:"Not recorded" }}<br/>
+            <strong>Internal Notes:</strong><br/>
+            <span style="color: var(--ink-muted);">{{ employee.notes|default:"No notes added." }}</span>
+        </p>
+
+        <!-- Attendance Quick Summary Widget -->
+        <div style="border-top: 1px solid var(--line-subtle); padding-top: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <strong style="font-size: 12px; color: var(--ink-strong);">📅 Monthly Attendance ({{ attendance_data.month_title }})</strong>
+                <a href="?tab=attendance&month={{ salary_month }}" style="font-size: 11px; color: var(--primary, #0f62fe); text-decoration: none; font-weight: 700;">Open Calendar &rarr;</a>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; text-align: center;">
+                <div style="background: var(--success-soft, #defbe6); padding: 6px; border-radius: 4px; border: 1px solid rgba(25, 128, 56, 0.2);">
+                    <div style="font-size: 10px; color: var(--success, #198038); font-weight: 600;">Present</div>
+                    <div id="overview-stat-present" style="font-size: 15px; font-weight: 700; color: var(--success, #198038);">{{ attendance_data.present_count }}d</div>
+                </div>
+                <div style="background: var(--danger-soft, #fff0f1); padding: 6px; border-radius: 4px; border: 1px solid rgba(218, 30, 40, 0.2);">
+                    <div style="font-size: 10px; color: var(--danger, #da1e28); font-weight: 600;">Absent</div>
+                    <div id="overview-stat-absent" style="font-size: 15px; font-weight: 700; color: var(--danger, #da1e28);">{{ attendance_data.absent_count }}d</div>
+                </div>
+                <div style="background: var(--warning-soft, #fef3d6); padding: 6px; border-radius: 4px; border: 1px solid rgba(178, 89, 0, 0.2);">
+                    <div style="font-size: 10px; color: var(--warning, #b25900); font-weight: 600;">Holiday</div>
+                    <div id="overview-stat-holiday" style="font-size: 15px; font-weight: 700; color: var(--warning, #b25900);">{{ attendance_data.holiday_count }}d</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Tab: Attendance & Monthly Calendar -->
+{% if active_tab == 'attendance' %}
+<div style="display: flex; flex-direction: column; gap: 20px;">
+
+    <!-- Top Toolbar: Navigation & Batch Actions -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <a href="?tab=attendance&month={{ attendance_data.prev_month }}" class="outline-button" style="padding: 6px 14px; font-size: 13px; text-decoration: none;" title="Previous Month">
+                &larr; {{ attendance_data.prev_month }}
+            </a>
+            <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ink-strong);">
+                📅 {{ attendance_data.month_title }}
+            </h2>
+            <a href="?tab=attendance&month={{ attendance_data.next_month }}" class="outline-button" style="padding: 6px 14px; font-size: 13px; text-decoration: none;" title="Next Month">
+                {{ attendance_data.next_month }} &rarr;
+            </a>
+
+            <!-- Jump to month selector -->
+            <div style="display: flex; align-items: center; gap: 6px; margin-left: 8px;">
+                <label style="font-size: 12px; color: var(--ink-muted); font-weight: 600;">Jump:</label>
+                <input type="month" value="{{ salary_month }}" class="form-input" onchange="window.location.href='?tab=attendance&month=' + this.value;" style="padding: 4px 8px; font-size: 12px; width: 140px;">
+            </div>
+        </div>
+
+        <!-- Quick Batch Actions -->
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <form method="post" action="{% url 'payroll:employee-attendance-batch' employee.id %}" style="display: inline;">
+                {% csrf_token %}
+                <input type="hidden" name="month" value="{{ salary_month }}">
+                <input type="hidden" name="action" value="mark_fridays_holiday">
+                <button type="submit" class="secondary-button" style="font-size: 12px; padding: 6px 12px;" onclick="return confirm('Mark all Fridays in {{ attendance_data.month_title }} as Holiday?');">
+                    🏖️ Mark Fridays Holiday
+                </button>
+            </form>
+            <form method="post" action="{% url 'payroll:employee-attendance-batch' employee.id %}" style="display: inline;">
+                {% csrf_token %}
+                <input type="hidden" name="month" value="{{ salary_month }}">
+                <input type="hidden" name="action" value="mark_unmarked_present">
+                <button type="submit" class="secondary-button" style="font-size: 12px; padding: 6px 12px;" onclick="return confirm('Mark all remaining working days as Present for {{ attendance_data.month_title }}?');">
+                    ⚡ Fill Unmarked as Present
+                </button>
+            </form>
+            <form method="post" action="{% url 'payroll:employee-attendance-batch' employee.id %}" style="display: inline;">
+                {% csrf_token %}
+                <input type="hidden" name="month" value="{{ salary_month }}">
+                <input type="hidden" name="action" value="clear_month">
+                <button type="submit" class="outline-button" style="font-size: 12px; padding: 6px 12px; color: var(--danger, #da1e28);" onclick="return confirm('Clear ALL attendance records for {{ attendance_data.month_title }}?');">
+                    🔄 Reset Month
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Live Attendance Summary Metrics Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;">
+        <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-left: 4px solid var(--success, #198038); border-radius: 6px; padding: 14px 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Total Present</span>
+                <span style="background: var(--success-soft, #defbe6); color: var(--success, #198038); font-size: 12px; padding: 2px 6px; border-radius: 4px;">✓ Present</span>
+            </div>
+            <div style="font-size: 24px; font-weight: 700; color: var(--success, #198038); margin-top: 6px;">
+                <span id="stat-present">{{ attendance_data.present_count }}</span> <span style="font-size: 14px; font-weight: 500; color: var(--ink-muted);">Days</span>
+            </div>
+        </div>
+
+        <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-left: 4px solid var(--danger, #da1e28); border-radius: 6px; padding: 14px 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Total Absent</span>
+                <span style="background: var(--danger-soft, #fff0f1); color: var(--danger, #da1e28); font-size: 12px; padding: 2px 6px; border-radius: 4px;">✕ Absent</span>
+            </div>
+            <div style="font-size: 24px; font-weight: 700; color: var(--danger, #da1e28); margin-top: 6px;">
+                <span id="stat-absent">{{ attendance_data.absent_count }}</span> <span style="font-size: 14px; font-weight: 500; color: var(--ink-muted);">Days</span>
+            </div>
+        </div>
+
+        <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-left: 4px solid #0f62fe; border-radius: 6px; padding: 14px 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Working Days</span>
+                <span style="background: #edf5ff; color: #0f62fe; font-size: 12px; padding: 2px 6px; border-radius: 4px;">💼 Standard</span>
+            </div>
+            <div style="font-size: 24px; font-weight: 700; color: #0f62fe; margin-top: 6px;">
+                <span id="stat-working-days">{{ attendance_data.working_days }}</span> <span style="font-size: 13px; font-weight: 500; color: var(--ink-muted);">(৳{{ month_summary.per_day_salary|floatformat:2 }}/d)</span>
+            </div>
+        </div>
+
+        <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-left: 4px solid var(--warning, #b25900); border-radius: 6px; padding: 14px 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Fridays (Off-days)</span>
+                <span style="background: var(--warning-soft, #fef3d6); color: var(--warning, #b25900); font-size: 12px; padding: 2px 6px; border-radius: 4px;">🏖️ Weekend</span>
+            </div>
+            <div style="font-size: 24px; font-weight: 700; color: var(--warning, #b25900); margin-top: 6px;">
+                <span id="stat-fridays">{{ attendance_data.total_fridays }}</span> <span style="font-size: 14px; font-weight: 500; color: var(--ink-muted);">Fridays</span>
+            </div>
+        </div>
+
+        <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-left: 4px solid #10b981; border-radius: 6px; padding: 14px 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: #047857;">Friday / OT Duty</span>
+                <span style="background: #d1fae5; color: #047857; font-size: 12px; padding: 2px 6px; border-radius: 4px;">⚡ Overtime</span>
+            </div>
+            <div style="font-size: 24px; font-weight: 700; color: #047857; margin-top: 6px;">
+                <span id="stat-overtime">{{ attendance_data.overtime_count }}</span> <span style="font-size: 13px; font-weight: 500; color: #059669;">(+৳<span id="stat-overtime-pay">{{ month_summary.overtime_pay|floatformat:2 }}</span>)</span>
+            </div>
+        </div>
+
+        <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-left: 4px solid var(--ink-subtle, #8d8d8d); border-radius: 6px; padding: 14px 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: 600; color: var(--ink-muted);">Attendance Rate</span>
+                <span style="background: var(--surface-muted); color: var(--ink-muted); font-size: 12px; padding: 2px 6px; border-radius: 4px;">📊 Rate</span>
+            </div>
+            <div style="font-size: 24px; font-weight: 700; color: var(--ink-strong); margin-top: 6px;">
+                <span id="stat-rate">{{ attendance_data.attendance_rate }}</span>%
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Legend -->
+    <div style="display: flex; gap: 16px; font-size: 12px; flex-wrap: wrap; margin-bottom: 8px; justify-content: flex-end;">
+        <span><strong style="color: #198038;">● Present</strong></span>
+        <span><strong style="color: #da1e28;">● Absent (-Pay)</strong></span>
+        <span><strong style="color: #b25900;">● Friday Off</strong></span>
+        <span><strong style="color: #0050b3;">● Friday Duty (OT +Pay)</strong></span>
+    </div>
+
+    <!-- Calendar Table Container -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+            <thead>
+                <tr style="background: var(--surface-muted); border-bottom: 2px solid var(--line, #e0e0e0);">
+                    {% for h in attendance_data.day_headers %}
+                    <th style="padding: 12px 8px; text-align: center; font-size: 13px; font-weight: 700; {% if h.is_weekend %}color: var(--danger, #da1e28); background: rgba(218, 30, 40, 0.05);{% else %}color: var(--ink-strong);{% endif %}">
+                        {{ h.code }}
+                        <div style="font-size: 11px; font-weight: normal; color: var(--ink-muted);">{{ h.name }}{% if h.is_weekend %} (Weekend){% endif %}</div>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for week in attendance_data.weeks %}
+                <tr style="border-bottom: 1px solid var(--line-subtle);">
+                    {% for day in week %}
+                    {% if day.day is None %}
+                    <td style="background: var(--surface-muted); opacity: 0.3; height: 95px; border-right: 1px solid var(--line-subtle); vertical-align: top; padding: 6px;"></td>
+                    {% else %}
+                    <td id="day-cell-{{ day.day }}"
+                        class="attendance-day-cell {% if day.is_today %}is-today{% endif %}"
+                        data-date="{{ day.date_str }}"
+                        data-day="{{ day.day }}"
+                        data-status="{{ day.status }}"
+                        data-note="{{ day.note|escapejs }}"
+                        data-is-friday="{% if day.is_friday %}true{% else %}false{% endif %}"
+                        onclick="openAttendanceModal('{{ day.date_str }}', '{{ day.day }}', '{{ day.status }}', '{{ day.note|escapejs }}')"
+                        style="height: 95px; border-right: 1px solid var(--line-subtle); vertical-align: top; padding: 8px; cursor: pointer; position: relative; transition: all 0.15s ease;
+                        {% if day.is_friday and day.status == 'Present' or day.status == 'Overtime' %}background: #e6f7ff; border: 1px solid #91d5ff;
+                        {% elif day.status == 'Present' %}background: var(--success-soft, #f0fff4); border: 1px solid #a7f0ba;
+                        {% elif day.status == 'Absent' %}background: var(--danger-soft, #fff5f5); border: 1px solid #ffd7d9;
+                        {% elif day.status == 'Holiday' %}background: var(--warning-soft, #fffdf0); border: 1px solid #ffe3a8;
+                        {% elif day.is_friday %}background: #fafafa; border: 1px solid transparent;
+                        {% endif %}">
+                        
+                        <!-- Top Row: Day Number & Today indicator -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <span style="font-size: 14px; font-weight: 700; color: {% if day.is_friday and not day.status %}var(--danger, #da1e28){% else %}var(--ink-strong){% endif %};">
+                                {{ day.day }}
+                            </span>
+                            {% if day.is_today %}
+                            <span style="font-size: 10px; background: var(--primary, #0f62fe); color: #ffffff; padding: 1px 6px; border-radius: 10px; font-weight: 700;">
+                                TODAY
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Status Badge Content -->
+                        <div id="day-status-badge-{{ day.day }}" style="min-height: 24px;">
+                            {% if day.is_friday and day.status == 'Present' or day.status == 'Overtime' %}
+                            <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #0050b3; background: #ffffff; border: 1px solid #1890ff; padding: 2px 7px; border-radius: 12px;">
+                                ⚡ Friday Duty (OT)
+                            </span>
+                            {% elif day.status == 'Present' %}
+                            <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--success, #198038); background: #ffffff; border: 1px solid #198038; padding: 2px 7px; border-radius: 12px;">
+                                ✓ Present
+                            </span>
+                            {% elif day.status == 'Absent' %}
+                            <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--danger, #da1e28); background: #ffffff; border: 1px solid #da1e28; padding: 2px 7px; border-radius: 12px;">
+                                ✕ Absent
+                            </span>
+                            {% elif day.status == 'Holiday' %}
+                            <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--warning, #b25900); background: #ffffff; border: 1px solid #b25900; padding: 2px 7px; border-radius: 12px;">
+                                {% if day.is_friday %}🏖️ Weekend Off{% else %}★ Holiday{% endif %}
+                            </span>
+                            {% elif day.is_friday %}
+                            <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--warning, #b25900); background: #fffbe6; border: 1px solid #ffe58f; padding: 2px 6px; border-radius: 10px; font-weight: 600;">
+                                🏖️ Friday Off
+                            </span>
+                            {% else %}
+                            <span style="display: inline-block; font-size: 11px; color: var(--ink-subtle); border: 1px dashed var(--line, #ccc); padding: 2px 6px; border-radius: 4px;">
+                                + Click
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Note snippet if any -->
+                        <div id="day-note-text-{{ day.day }}" style="margin-top: 6px; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ day.note }}">
+                            {% if day.note %}
+                            💬 {{ day.note }}
+                            {% endif %}
+                        </div>
+                    </td>
+                    {% endif %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- Quick Attendance Modal / Drawer -->
+<div id="attendance-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: var(--surface, #ffffff); border-radius: 8px; width: 440px; max-width: 92%; box-shadow: 0 10px 25px rgba(0,0,0,0.25); overflow: hidden; border: 1px solid var(--line, #e0e0e0); animation: modalFadeIn 0.2s ease;">
+        <div style="background: var(--surface-muted); padding: 14px 18px; border-bottom: 1px solid var(--line, #e0e0e0); display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h3 id="modal-date-heading" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ink-strong);">
+                    Mark Attendance
+                </h3>
+                <div style="font-size: 12px; color: var(--ink-muted); margin-top: 2px;">
+                    Staff: <strong>{{ employee.name }}</strong> ({{ employee.employee_id }})
+                </div>
+            </div>
+            <button type="button" onclick="closeAttendanceModal()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: var(--ink-muted); line-height: 1;">&times;</button>
+        </div>
+
+        <div style="padding: 18px;">
+            <input type="hidden" id="modal-selected-date" value="">
+            <input type="hidden" id="modal-selected-day" value="">
+
+            <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 10px;">
+                SELECT ATTENDANCE STATUS:
+            </label>
+
+            <!-- 4 Quick Status Toggle Buttons -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+                <button type="button" id="btn-status-present" class="att-status-opt-btn" onclick="selectModalStatus('Present')" style="padding: 12px 10px; border-radius: 6px; border: 2px solid #198038; background: #f0fff4; color: #198038; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s ease;">
+                    <span style="font-size: 16px;">✓</span> Present
+                </button>
+
+                <button type="button" id="btn-status-absent" class="att-status-opt-btn" onclick="selectModalStatus('Absent')" style="padding: 12px 10px; border-radius: 6px; border: 2px solid #da1e28; background: #fff5f5; color: #da1e28; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s ease;">
+                    <span style="font-size: 16px;">✕</span> Absent
+                </button>
+
+                <button type="button" id="btn-status-holiday" class="att-status-opt-btn" onclick="selectModalStatus('Holiday')" style="padding: 12px 10px; border-radius: 6px; border: 2px solid #b25900; background: #fffdf0; color: #b25900; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s ease;">
+                    <span style="font-size: 16px;">★</span> Holiday
+                </button>
+
+                <button type="button" id="btn-status-clear" class="att-status-opt-btn" onclick="selectModalStatus('Clear')" style="padding: 12px 10px; border-radius: 6px; border: 2px dashed #8d8d8d; background: #f4f4f4; color: #525252; font-weight: 600; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s ease;">
+                    <span style="font-size: 16px;">⚪</span> Clear / Unmark
+                </button>
+            </div>
+
+            <!-- Note / Remarks Field -->
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                    📝 Daily Note / Remarks (Optional):
+                </label>
+                <input type="text" id="modal-att-note" class="form-input" placeholder="e.g. Sick leave, Half day, Official holiday, etc." style="width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 13px;">
+            </div>
+
+            <!-- Action buttons -->
+            <div style="display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line-subtle); padding-top: 14px;">
+                <button type="button" class="outline-button" onclick="closeAttendanceModal()" style="padding: 8px 16px;">
+                    Cancel
+                </button>
+                <button type="button" id="modal-save-btn" class="dark-button" onclick="submitAttendanceModal()" style="padding: 8px 20px; display: flex; align-items: center; gap: 6px;">
+                    Save Attendance
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes modalFadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.attendance-day-cell:hover {
+    box-shadow: inset 0 0 0 2px var(--primary, #0f62fe) !important;
+}
+.attendance-day-cell.is-today {
+    background: #edf5ff !important;
+}
+.att-status-opt-btn.active-selected {
+    box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.4);
+    transform: scale(1.02);
+}
+</style>
+
+<script>
+let currentSelectedStatus = "Present";
+
+function openAttendanceModal(dateStr, dayNum, currentStatus, currentNote) {
+    document.getElementById("modal-selected-date").value = dateStr;
+    document.getElementById("modal-selected-day").value = dayNum;
+    document.getElementById("modal-att-note").value = currentNote || "";
+
+    const cell = document.getElementById("day-cell-" + dayNum);
+    const isFriday = cell && cell.getAttribute("data-is-friday") === "true";
+
+    const dateHeading = document.getElementById("modal-date-heading");
+    const btnPresent = document.getElementById("btn-status-present");
+    const btnHoliday = document.getElementById("btn-status-holiday");
+    const btnAbsent = document.getElementById("btn-status-absent");
+
+    if (isFriday) {
+        if (dateHeading) dateHeading.innerHTML = `📅 Date: <strong>${dateStr} (Friday - Weekly Off)</strong>`;
+        if (btnPresent) {
+            btnPresent.innerHTML = `<span style="font-size: 16px;">⚡</span> Friday Duty (OT +Pay)`;
+            btnPresent.style.borderColor = "#1890ff";
+            btnPresent.style.color = "#0050b3";
+            btnPresent.style.background = "#e6f7ff";
+            btnPresent.title = "Worked on Friday: Adds 1 Day Overtime Pay to Monthly Salary";
+        }
+        if (btnHoliday) {
+            btnHoliday.innerHTML = `<span style="font-size: 16px;">🏖️</span> Weekend Off (Holiday)`;
+            btnHoliday.title = "Standard Weekly Off (Paid)";
+        }
+        if (btnAbsent) {
+            btnAbsent.innerHTML = `<span style="font-size: 16px;">✕</span> Absent (Off)`;
+        }
+    } else {
+        if (dateHeading) dateHeading.innerHTML = `📅 Date: <strong>${dateStr}</strong>`;
+        if (btnPresent) {
+            btnPresent.innerHTML = `<span style="font-size: 16px;">✓</span> Present`;
+            btnPresent.style.borderColor = "#198038";
+            btnPresent.style.color = "#198038";
+            btnPresent.style.background = "#f0fff4";
+            btnPresent.title = "Normal Working Day Attendance";
+        }
+        if (btnHoliday) {
+            btnHoliday.innerHTML = `<span style="font-size: 16px;">★</span> Holiday`;
+            btnHoliday.title = "Approved Leave / Official Holiday";
+        }
+        if (btnAbsent) {
+            btnAbsent.innerHTML = `<span style="font-size: 16px;">✕</span> Absent (-1 Day Salary)`;
+        }
+    }
+
+    selectModalStatus(currentStatus || (isFriday ? "Holiday" : "Present"));
+
+    const modal = document.getElementById("attendance-modal");
+    modal.style.display = "flex";
+    setTimeout(() => document.getElementById("modal-att-note").focus(), 100);
+}
+
+function closeAttendanceModal() {
+    document.getElementById("attendance-modal").style.display = "none";
+}
+
+function selectModalStatus(status) {
+    currentSelectedStatus = status;
+    const buttons = {
+        "Present": document.getElementById("btn-status-present"),
+        "Absent": document.getElementById("btn-status-absent"),
+        "Holiday": document.getElementById("btn-status-holiday"),
+        "Clear": document.getElementById("btn-status-clear"),
+    };
+
+    for (let key in buttons) {
+        if (buttons[key]) {
+            buttons[key].classList.remove("active-selected");
+        }
+    }
+
+    if (buttons[status]) {
+        buttons[status].classList.add("active-selected");
+    }
+}
+
+function submitAttendanceModal() {
+    const dateStr = document.getElementById("modal-selected-date").value;
+    const dayNum = document.getElementById("modal-selected-day").value;
+    const note = document.getElementById("modal-att-note").value.trim();
+    const status = currentSelectedStatus;
+
+    const saveBtn = document.getElementById("modal-save-btn");
+    saveBtn.disabled = true;
+    saveBtn.innerText = "Saving...";
+
+    const formData = new FormData();
+    formData.append("date", dateStr);
+    formData.append("status", status);
+    formData.append("note", note);
+    formData.append("ajax", "1");
+    formData.append("csrfmiddlewaretoken", "{{ csrf_token }}");
+
+    fetch("{% url 'payroll:employee-attendance-update' employee.id %}", {
+        method: "POST",
+        headers: {
+            "X-Requested-With": "XMLHttpRequest",
+        },
+        body: formData,
+    })
+    .then(response => response.json())
+    .then(data => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = "Save Attendance";
+
+        if (data.success) {
+            updateDayCell(dayNum, dateStr, data.status, data.note);
+            if (data.stats) {
+                updateStats(data.stats);
+            }
+            if (data.financials || data.finance) {
+                updateFinancialDisplays(data.financials || data.finance, data.stats);
+            }
+            closeAttendanceModal();
+            const actionText = (data.status === 'Present' && data.is_friday) ? 'Friday Duty (OT +Pay)' : (data.status || 'Unmarked');
+            showLiveToast(`✓ Attendance marked as ${actionText}. Salary updated instantly!`);
+        } else {
+            alert("Error: " + (data.error || "Could not save attendance"));
+        }
+    })
+    .catch(err => {
+        saveBtn.disabled = false;
+        saveBtn.innerText = "Save Attendance";
+        console.error("Attendance save failed:", err);
+        alert("Network or server error while saving attendance.");
+    });
+}
+
+function updateDayCell(dayNum, dateStr, status, note) {
+    const cell = document.getElementById("day-cell-" + dayNum);
+    if (!cell) return;
+
+    cell.setAttribute("data-status", status);
+    cell.setAttribute("data-note", note);
+    cell.setAttribute("onclick", `openAttendanceModal('${dateStr}', '${dayNum}', '${status}', '${note.replace(/'/g, "\\'")}')`);
+
+    const badgeContainer = document.getElementById("day-status-badge-" + dayNum);
+    const noteContainer = document.getElementById("day-note-text-" + dayNum);
+
+    const isFriday = cell.getAttribute("data-is-friday") === "true";
+
+    if (status === "Present" || status === "Overtime") {
+        if (isFriday || status === "Overtime") {
+            cell.style.background = "#e6f7ff";
+            cell.style.border = "1px solid #91d5ff";
+            badgeContainer.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #0050b3; background: #ffffff; border: 1px solid #1890ff; padding: 2px 7px; border-radius: 12px;">⚡ Friday Duty (OT)</span>`;
+        } else {
+            cell.style.background = "var(--success-soft, #f0fff4)";
+            cell.style.border = "1px solid #a7f0ba";
+            badgeContainer.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--success, #198038); background: #ffffff; border: 1px solid #198038; padding: 2px 7px; border-radius: 12px;">✓ Present</span>`;
+        }
+    } else if (status === "Absent") {
+        cell.style.background = "var(--danger-soft, #fff5f5)";
+        cell.style.border = "1px solid #ffd7d9";
+        badgeContainer.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--danger, #da1e28); background: #ffffff; border: 1px solid #da1e28; padding: 2px 7px; border-radius: 12px;">✕ Absent</span>`;
+    } else if (status === "Holiday") {
+        cell.style.background = "var(--warning-soft, #fffdf0)";
+        cell.style.border = "1px solid #ffe3a8";
+        if (isFriday) {
+            badgeContainer.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--warning, #b25900); background: #ffffff; border: 1px solid #b25900; padding: 2px 7px; border-radius: 12px;">🏖️ Weekend Off</span>`;
+        } else {
+            badgeContainer.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--warning, #b25900); background: #ffffff; border: 1px solid #b25900; padding: 2px 7px; border-radius: 12px;">★ Holiday</span>`;
+        }
+    } else {
+        cell.style.background = isFriday ? "#fafafa" : "";
+        cell.style.border = "";
+        if (isFriday) {
+            badgeContainer.innerHTML = `<span style="display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--warning, #b25900); background: #fffbe6; border: 1px solid #ffe58f; padding: 2px 6px; border-radius: 10px; font-weight: 600;">🏖️ Friday Off</span>`;
+        } else {
+            badgeContainer.innerHTML = `<span style="display: inline-block; font-size: 11px; color: var(--ink-subtle); border: 1px dashed var(--line, #ccc); padding: 2px 6px; border-radius: 4px;">+ Click</span>`;
+        }
+    }
+
+    if (note) {
+        noteContainer.innerText = "💬 " + note;
+        noteContainer.title = note;
+    } else {
+        noteContainer.innerText = "";
+        noteContainer.title = "";
+    }
+}
+
+function updateStats(stats) {
+    if (document.getElementById("stat-present")) {
+        document.getElementById("stat-present").innerText = stats.present_count;
+    }
+    if (document.getElementById("stat-absent")) {
+        document.getElementById("stat-absent").innerText = stats.absent_count;
+    }
+    if (document.getElementById("stat-holiday")) {
+        document.getElementById("stat-holiday").innerText = stats.holiday_count;
+    }
+    if (document.getElementById("stat-fridays") && stats.total_fridays !== undefined) {
+        document.getElementById("stat-fridays").innerText = stats.total_fridays;
+    }
+    if (document.getElementById("stat-working-days") && stats.working_days !== undefined) {
+        document.getElementById("stat-working-days").innerText = stats.working_days;
+    }
+    if (document.getElementById("stat-overtime") && stats.overtime_count !== undefined) {
+        document.getElementById("stat-overtime").innerText = stats.overtime_count;
+    }
+    if (document.getElementById("stat-unmarked")) {
+        document.getElementById("stat-unmarked").innerText = stats.unmarked_count;
+    }
+    if (document.getElementById("stat-rate")) {
+        document.getElementById("stat-rate").innerText = stats.attendance_rate;
+    }
+}
+
+// Close modal when clicking outside
+window.addEventListener("click", function(e) {
+    const modal = document.getElementById("attendance-modal");
+    if (e.target === modal) {
+        closeAttendanceModal();
+    }
+});
+</script>
+{% endif %}
+
+<!-- Tab 2: Salary History -->
+{% if active_tab == 'salaries' %}
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; overflow: hidden;">
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+            <tr style="background: var(--surface-muted); text-align: left; color: var(--ink-muted);">
+                <th style="padding: 10px 12px;">Month</th>
+                <th style="padding: 10px 12px; text-align: right;">Base Salary (৳)</th>
+                <th style="padding: 10px 12px; text-align: right;">Deductions (৳)</th>
+                <th style="padding: 10px 12px; text-align: right;">Net Payable (৳)</th>
+                <th style="padding: 10px 12px; text-align: right;">Paid (৳)</th>
+                <th style="padding: 10px 12px; text-align: right;">Remaining (৳)</th>
+                <th style="padding: 10px 12px; text-align: center;">Status</th>
+                <th style="padding: 10px 12px; text-align: center;">Payslip</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in monthly_history %}
+            <tr style="border-bottom: 1px solid var(--line-subtle);">
+                <td style="padding: 10px 12px; font-weight: 700;">{{ s.salary_month }}</td>
+                <td style="padding: 10px 12px; text-align: right;">৳{{ s.base_salary|floatformat:2 }}</td>
+                <td style="padding: 10px 12px; text-align: right; color: var(--danger, #da1e28);">-৳{{ s.total_deductions|floatformat:2 }}</td>
+                <td style="padding: 10px 12px; text-align: right; font-weight: 600;">৳{{ s.net_payable|floatformat:2 }}</td>
+                <td style="padding: 10px 12px; text-align: right; color: var(--success, #198038); font-weight: 700;">৳{{ s.total_paid|floatformat:2 }}</td>
+                <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: {% if s.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+                    ৳{{ s.remaining_salary|floatformat:2 }}
+                </td>
+                <td style="padding: 10px 12px; text-align: center;">
+                    <span style="display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600;
+                        {% if s.status == 'Fully Paid' %}background: var(--success-soft, #defbe6); color: var(--success, #198038);
+                        {% elif s.status == 'Partially Paid' %}background: var(--warning-soft, #fef3d6); color: var(--warning, #b25900);
+                        {% else %}background: var(--danger-soft, #fff0f1); color: var(--danger, #da1e28);{% endif %}">
+                        {{ s.status }}
+                    </span>
+                </td>
+                <td style="padding: 10px 12px; text-align: center;">
+                    <a href="{% url 'payroll:salary-slip' employee.id s.salary_month %}" class="outline-button" style="font-size: 11px; padding: 3px 8px;">
+                        Slip
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="padding: 20px; text-align: center; color: var(--ink-subtle);">No historical salary records found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Tab 3: Payments History -->
+{% if active_tab == 'payments' %}
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; overflow: hidden;">
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+            <tr style="background: var(--surface-muted); text-align: left; color: var(--ink-muted);">
+                <th style="padding: 10px 12px;">Trx ID</th>
+                <th style="padding: 10px 12px;">Date</th>
+                <th style="padding: 10px 12px;">Month</th>
+                <th style="padding: 10px 12px;">Type</th>
+                <th style="padding: 10px 12px;">Method</th>
+                <th style="padding: 10px 12px;">Reference</th>
+                <th style="padding: 10px 12px; text-align: right;">Amount (৳)</th>
+                <th style="padding: 10px 12px; text-align: center;">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="payments-table-body">
+            {% for p in payments %}
+            <tr style="border-bottom: 1px solid var(--line-subtle); {% if p.is_reversed %}opacity: 0.6; background: #fff8f8;{% endif %}">
+                <td style="padding: 10px 12px; font-weight: 600;">
+                    <a href="{% url 'payroll:payment-receipt' p.id %}" style="color: var(--primary, #0f62fe);">
+                        {{ p.transaction_id }}
+                    </a>
+                    {% if p.is_reversed %}
+                    <span style="font-size: 10px; color: var(--danger, #da1e28); font-weight: 700; display: block;">[REVERSED]</span>
+                    {% endif %}
+                </td>
+                <td style="padding: 10px 12px;">{{ p.payment_date }}</td>
+                <td style="padding: 10px 12px;">{{ p.salary_month }}</td>
+                <td style="padding: 10px 12px;">{{ p.payment_type }}</td>
+                <td style="padding: 10px 12px;">{{ p.payment_method }}</td>
+                <td style="padding: 10px 12px; color: var(--ink-muted);">{{ p.reference_no|default:"-" }}</td>
+                <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: {% if p.is_reversed %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+                    ৳{{ p.amount|floatformat:2 }}
+                </td>
+                <td style="padding: 10px 12px; text-align: center;">
+                    <div style="display: flex; gap: 4px; justify-content: center;">
+                        <a href="{% url 'payroll:payment-receipt' p.id %}" class="outline-button" style="font-size: 11px; padding: 2px 6px;">
+                            Receipt
+                        </a>
+                        {% if not p.is_reversed %}
+                        <a href="{% url 'payroll:payment-reverse' p.id %}" class="danger-button" style="font-size: 11px; padding: 2px 6px;" title="Reverse Transaction">
+                            Reverse
+                        </a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr id="payments-empty-row">
+                <td colspan="8" style="padding: 20px; text-align: center; color: var(--ink-subtle);">No payments recorded yet for this staff member.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Tab 4: Advances & Deductions -->
+{% if active_tab == 'advances' %}
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+    <!-- Advances List -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 14px; font-weight: 700; margin: 0;">Salary Advance Loans</h3>
+            <a href="{% url 'payroll:advance-create' %}?employee_id={{ employee.id }}" class="outline-button" style="font-size: 11px; padding: 3px 8px;">+ Give Advance</a>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--line); color: var(--ink-muted);">
+                    <th style="padding: 6px 8px; text-align: left;">ID / Date</th>
+                    <th style="padding: 6px 8px; text-align: right;">Amount (৳)</th>
+                    <th style="padding: 6px 8px; text-align: right;">Adjusted (৳)</th>
+                    <th style="padding: 6px 8px; text-align: right;">Due (৳)</th>
+                    <th style="padding: 6px 8px; text-align: center;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in advances %}
+                <tr style="border-bottom: 1px solid var(--line-subtle);">
+                    <td style="padding: 6px 8px;">
+                        <strong>{{ a.advance_id }}</strong><br/>
+                        <span style="color: var(--ink-subtle);">{{ a.advance_date }}</span>
+                    </td>
+                    <td style="padding: 6px 8px; text-align: right;">৳{{ a.amount|floatformat:2 }}</td>
+                    <td style="padding: 6px 8px; text-align: right; color: var(--success, #198038);">৳{{ a.adjusted_amount|floatformat:2 }}</td>
+                    <td style="padding: 6px 8px; text-align: right; font-weight: 700; color: var(--warning, #b25900);">৳{{ a.remaining_unadjusted|floatformat:2 }}</td>
+                    <td style="padding: 6px 8px; text-align: center; font-size: 10px;">{{ a.status }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="padding: 14px; text-align: center; color: var(--ink-subtle);">No advance loans recorded.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Deductions List -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h3 style="font-size: 14px; font-weight: 700; margin: 0;">Itemized Deductions</h3>
+            <a href="{% url 'payroll:deduction-create' %}?employee_id={{ employee.id }}&month={{ salary_month }}" class="outline-button" style="font-size: 11px; padding: 3px 8px;">+ Add Deduction</a>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--line); color: var(--ink-muted);">
+                    <th style="padding: 6px 8px; text-align: left;">Month / Date</th>
+                    <th style="padding: 6px 8px; text-align: left;">Reason</th>
+                    <th style="padding: 6px 8px; text-align: right;">Amount (৳)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in deductions %}
+                <tr style="border-bottom: 1px solid var(--line-subtle);">
+                    <td style="padding: 6px 8px;">
+                        <strong>{{ d.salary_month }}</strong><br/>
+                        <span style="color: var(--ink-subtle);">{{ d.deduction_date }}</span>
+                    </td>
+                    <td style="padding: 6px 8px;">{{ d.reason }}</td>
+                    <td style="padding: 6px 8px; text-align: right; color: var(--danger, #da1e28); font-weight: 700;">-৳{{ d.amount|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="padding: 14px; text-align: center; color: var(--ink-subtle);">No deductions applied.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Tab 5: Incidents & Shortages -->
+{% if active_tab == 'incidents' %}
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <h3 style="font-size: 14px; font-weight: 700; margin: 0;">Market Cash Shortage & Incident Logs</h3>
+        <a href="{% url 'payroll:incident-create' %}?employee_id={{ employee.id }}" class="dark-button" style="font-size: 11px; padding: 4px 10px;">+ Report Shortage / Incident</a>
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+            <tr style="background: var(--surface-muted); text-align: left; color: var(--ink-muted);">
+                <th style="padding: 8px 10px;">Date</th>
+                <th style="padding: 8px 10px;">Category</th>
+                <th style="padding: 8px 10px;">Incident Summary</th>
+                <th style="padding: 8px 10px; text-align: right;">Loss (৳)</th>
+                <th style="padding: 8px 10px; text-align: center;">Status</th>
+                <th style="padding: 8px 10px; text-align: center;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inc in incidents %}
+            <tr style="border-bottom: 1px solid var(--line-subtle);">
+                <td style="padding: 8px 10px;">{{ inc.incident_date }}</td>
+                <td style="padding: 8px 10px; font-weight: 600;">{{ inc.category }}</td>
+                <td style="padding: 8px 10px;">
+                    <strong>{{ inc.title }}</strong>
+                    <div style="font-size: 11px; color: var(--ink-muted);">{{ inc.description }}</div>
+                </td>
+                <td style="padding: 8px 10px; text-align: right; color: var(--danger, #da1e28); font-weight: 700;">৳{{ inc.amount|floatformat:2 }}</td>
+                <td style="padding: 8px 10px; text-align: center;">
+                    <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; font-weight: 600;
+                        {% if inc.status == 'Deducted from Salary' %}background: var(--danger-soft); color: var(--danger);
+                        {% elif inc.status == 'Resolved' %}background: var(--success-soft); color: var(--success);
+                        {% else %}background: var(--warning-soft); color: var(--warning);{% endif %}">
+                        {{ inc.status }}
+                    </span>
+                </td>
+                <td style="padding: 8px 10px; text-align: center;">
+                    {% if inc.status != 'Deducted from Salary' and inc.amount > 0 %}
+                    <a href="{% url 'payroll:incident-deduct' inc.id %}" class="outline-button" style="font-size: 11px; padding: 2px 6px;">
+                        Deduct from Salary
+                    </a>
+                    {% else %}
+                    <span style="font-size: 11px; color: var(--ink-subtle);">Processed</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="padding: 16px; text-align: center; color: var(--ink-subtle);">No shortage incidents recorded.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- Tab 6: Personal Documents & KYC -->
+{% if active_tab == 'documents' %}
+<!-- KYC Status Quick Check Summary -->
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 8px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+        <div>
+            <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--ink-strong);">
+                🪪 Personal KYC & Identification Summary: {{ employee.name }}
+            </h3>
+            <p style="margin: 3px 0 0 0; font-size: 11px; color: var(--ink-muted);">
+                Essential identity records and family document attachments for HR audit and regulatory compliance.
+            </p>
+        </div>
+        <div style="font-size: 12px; font-weight: 700; color: var(--primary, #0f62fe);">
+            Total Uploaded: {{ documents|length }} Document{{ documents|length|pluralize }}
+        </div>
+    </div>
+
+    <!-- 4 Essential Document Badges -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <!-- Staff NID -->
+        <div style="padding: 10px 14px; border-radius: 6px; border: 1px solid {% if nid_doc %}#b7eb8f; background: #f6ffed;{% else %}#ffa39e; background: #fff1f0;{% endif %}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 11px; font-weight: 700; color: var(--ink-muted);">Staff NID</span>
+                <span style="font-size: 11px; font-weight: 700; color: {% if nid_doc %}#389e0d;{% else %}#cf1322;{% endif %}">
+                    {% if nid_doc %}✓ Uploaded{% else %}✕ Missing{% endif %}
+                </span>
+            </div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                {% if nid_doc %}{{ nid_doc.document_number|default:nid_doc.title }}{% else %}Not provided yet{% endif %}
+            </div>
+        </div>
+
+        <!-- Father NID -->
+        <div style="padding: 10px 14px; border-radius: 6px; border: 1px solid {% if father_nid_doc %}#b7eb8f; background: #f6ffed;{% else %}var(--line, #e2e8f0); background: var(--surface-subtle, #f8fafc);{% endif %}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 11px; font-weight: 700; color: var(--ink-muted);">Father's NID</span>
+                <span style="font-size: 11px; font-weight: 700; color: {% if father_nid_doc %}#389e0d;{% else %}var(--ink-subtle);{% endif %}">
+                    {% if father_nid_doc %}✓ Uploaded{% else %}Optional{% endif %}
+                </span>
+            </div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                {% if father_nid_doc %}{{ father_nid_doc.document_number|default:father_nid_doc.title }}{% else %}Not added{% endif %}
+            </div>
+        </div>
+
+        <!-- Mother NID -->
+        <div style="padding: 10px 14px; border-radius: 6px; border: 1px solid {% if mother_nid_doc %}#b7eb8f; background: #f6ffed;{% else %}var(--line, #e2e8f0); background: var(--surface-subtle, #f8fafc);{% endif %}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 11px; font-weight: 700; color: var(--ink-muted);">Mother's NID</span>
+                <span style="font-size: 11px; font-weight: 700; color: {% if mother_nid_doc %}#389e0d;{% else %}var(--ink-subtle);{% endif %}">
+                    {% if mother_nid_doc %}✓ Uploaded{% else %}Optional{% endif %}
+                </span>
+            </div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                {% if mother_nid_doc %}{{ mother_nid_doc.document_number|default:mother_nid_doc.title }}{% else %}Not added{% endif %}
+            </div>
+        </div>
+
+        <!-- Passport -->
+        <div style="padding: 10px 14px; border-radius: 6px; border: 1px solid {% if passport_doc %}#b7eb8f; background: #f6ffed;{% else %}var(--line, #e2e8f0); background: var(--surface-subtle, #f8fafc);{% endif %}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 11px; font-weight: 700; color: var(--ink-muted);">Passport</span>
+                <span style="font-size: 11px; font-weight: 700; color: {% if passport_doc %}#389e0d;{% else %}var(--ink-subtle);{% endif %}">
+                    {% if passport_doc %}✓ Uploaded{% else %}Optional{% endif %}
+                </span>
+            </div>
+            <div style="font-size: 12px; font-weight: 700; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                {% if passport_doc %}{{ passport_doc.document_number|default:passport_doc.title }}{% else %}Not added{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 2fr 1.1fr; gap: 20px;">
+    <!-- Document List Grid -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3 style="font-size: 15px; font-weight: 700; margin: 0; color: var(--ink-strong);">
+                📂 Uploaded Documents Archive
+            </h3>
+            <span style="font-size: 12px; color: var(--ink-muted);">{{ documents|length }} Record{{ documents|length|pluralize }}</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+            {% for doc in documents %}
+            <div style="border: 1px solid var(--line, #e2e8f0); border-radius: 8px; padding: 14px 16px; background: #ffffff; transition: box-shadow 0.2s ease; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
+                <div style="display: flex; gap: 14px; align-items: flex-start; flex: 1; min-width: 240px;">
+                    <!-- Thumbnail or Document Icon -->
+                    <div style="width: 54px; height: 54px; border-radius: 8px; overflow: hidden; background: #f1f5f9; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line, #e2e8f0); flex-shrink: 0; cursor: pointer;"
+                         {% if doc.file_data or doc.file %}onclick="openDocLightbox('{{ doc.title|escapejs }}', '{{ doc.document_type|escapejs }}', '{{ doc.file_data|default:doc.file.url|escapejs }}', '{% if doc.file %}{{ doc.file.url|escapejs }}{% else %}{{ doc.file_data|escapejs }}{% endif %}')"{% endif %}>
+                        {% if doc.file_data and "data:image" in doc.file_data %}
+                        <img src="{{ doc.file_data }}" alt="{{ doc.title }}" style="width: 100%; height: 100%; object-fit: cover;">
+                        {% elif doc.file and ".pdf" in doc.file.name|lower or "data:application/pdf" in doc.file_data %}
+                        <span style="font-size: 24px;">📄</span>
+                        {% else %}
+                        <span style="font-size: 24px;">
+                            {% if doc.document_type == "National ID (NID)" %}🪪
+                            {% elif doc.document_type == "Passport" %}🛂
+                            {% elif doc.document_type == "Father's NID" %}👨
+                            {% elif doc.document_type == "Mother's NID" %}👩
+                            {% elif doc.document_type == "Driving License" %}🚗
+                            {% elif doc.document_type == "Birth Certificate" %}👶
+                            {% elif doc.document_type == "Academic Certificate" %}🎓
+                            {% elif doc.document_type == "Appointment Letter" %}📜
+                            {% else %}📄{% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    <!-- Document Information -->
+                    <div style="flex: 1;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                            <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 12px;
+                                {% if doc.document_type == 'National ID (NID)' %}background: #edf5ff; color: #0f62fe; border: 1px solid #cce0ff;
+                                {% elif doc.document_type == 'Passport' %}background: #e6fffa; color: #047481; border: 1px solid #b2f5ea;
+                                {% elif doc.document_type == "Father's NID" %}background: #f0f5ff; color: #2f54eb; border: 1px solid #d6e4ff;
+                                {% elif doc.document_type == "Mother's NID" %}background: #f9f0ff; color: #722ed1; border: 1px solid #efdbff;
+                                {% elif doc.document_type == 'Driving License' %}background: #e6f7ff; color: #096dd9; border: 1px solid #bae7ff;
+                                {% elif doc.document_type == 'Birth Certificate' %}background: #fff7e6; color: #d46b08; border: 1px solid #ffd591;
+                                {% elif doc.document_type == 'Academic Certificate' %}background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f;
+                                {% elif doc.document_type == 'Appointment Letter' %}background: #fcffe6; color: #7cb305; border: 1px solid #eaff8f;
+                                {% else %}background: #f4f4f4; color: #525252; border: 1px solid #e0e0e0;{% endif %}">
+                                {{ doc.document_type }}
+                            </span>
+                            {% if doc.document_number %}
+                            <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700; background: var(--surface-muted); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line);">
+                                ID: {{ doc.document_number }}
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <strong style="font-size: 13px; color: var(--ink-strong); display: block;">{{ doc.title }}</strong>
+
+                        {% if doc.notes %}
+                        <div style="font-size: 11px; color: var(--ink-muted); margin-top: 3px; font-style: italic;">
+                            {{ doc.notes }}
+                        </div>
+                        {% endif %}
+
+                        <div style="font-size: 11px; color: var(--ink-subtle); margin-top: 5px;">
+                            Uploaded: {{ doc.created_at|date:"d M Y, h:i A" }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Document Actions -->
+                <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+                    {% if doc.file_data or doc.file %}
+                    <button type="button" class="outline-button" style="font-size: 11px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 4px;"
+                            onclick="openDocLightbox('{{ doc.title|escapejs }}', '{{ doc.document_type|escapejs }}', '{{ doc.file_data|default:doc.file.url|escapejs }}', '{% if doc.file %}{{ doc.file.url|escapejs }}{% else %}{{ doc.file_data|escapejs }}{% endif %}')">
+                        👁️ View
+                    </button>
+                    {% endif %}
+
+                    {% if doc.file %}
+                    <a href="{{ doc.file.url }}" download class="secondary-button" style="font-size: 11px; padding: 4px 10px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                        ⬇️ Download
+                    </a>
+                    {% elif doc.file_data %}
+                    <a href="{{ doc.file_data }}" download="{{ doc.title }}" class="secondary-button" style="font-size: 11px; padding: 4px 10px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+                        ⬇️ Download
+                    </a>
+                    {% endif %}
+
+                    <form method="post" action="{% url 'payroll:document-delete' employee.id doc.id %}" style="display: inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="danger-button" style="font-size: 11px; padding: 4px 8px; display: inline-flex; align-items: center; gap: 3px;" onclick="return confirm('Permanently delete document \'{{ doc.title|escapejs }}\'?');" title="Delete document">
+                            🗑️
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <div style="text-align: center; padding: 36px 20px; border: 2px dashed var(--line, #e2e8f0); border-radius: 8px;">
+                <span style="font-size: 38px; display: block; margin-bottom: 8px;">🗂️</span>
+                <strong style="font-size: 14px; color: var(--ink-strong); display: block; margin-bottom: 4px;">No Personal Documents Uploaded Yet</strong>
+                <p style="font-size: 12px; color: var(--ink-muted); margin: 0 auto; max-width: 380px;">
+                    Keep staff records safe. Use the upload form on the right to upload National ID (NID), Passport, Father's NID, Mother's NID, or certificates.
+                </p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Upload Document Form -->
+    <div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); height: fit-content;">
+        <h3 style="font-size: 15px; font-weight: 700; margin: 0 0 6px 0; color: var(--ink-strong);">
+            + Upload Personal Document
+        </h3>
+        <p style="font-size: 11px; color: var(--ink-muted); margin: 0 0 16px 0;">
+            Attach staff or family verification files (JPG, PNG, WebP, PDF).
+        </p>
+
+        <form method="post" action="{% url 'payroll:document-upload' employee.id %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 5px;">
+                    Document Type <span style="color: var(--danger);">*</span>
+                </label>
+                {{ doc_form.document_type }}
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 5px;">
+                    Document Title <span style="color: var(--danger);">*</span>
+                </label>
+                {{ doc_form.title }}
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 5px;">
+                    Document Number (NID / Passport No)
+                </label>
+                {{ doc_form.document_number }}
+                <small style="color: var(--ink-subtle); font-size: 10px;">Optional: e.g. 19941234567890</small>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 5px;">
+                    File Attachment <span style="color: var(--danger);">*</span>
+                </label>
+                {{ doc_form.file }}
+                <small style="color: var(--ink-subtle); font-size: 10px; display: block; margin-top: 3px;">Accepts JPG, PNG, WebP, PDF (Max 10MB)</small>
+
+                <!-- Live Document Image Preview Container -->
+                <div id="doc-upload-preview-box" style="display: none; margin-top: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: #f8fafc; text-align: center;">
+                    <img id="doc-upload-preview-img" src="" alt="Selected Preview" style="max-height: 120px; max-width: 100%; border-radius: 4px; object-fit: contain;">
+                    <div id="doc-upload-preview-name" style="font-size: 10px; color: var(--ink-muted); margin-top: 4px; font-weight: 600;"></div>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 5px;">
+                    Notes / Remarks
+                </label>
+                {{ doc_form.notes }}
+            </div>
+
+            <button type="submit" class="dark-button" style="width: 100%; padding: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                📤 Upload & Store Document
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Danger Zone: Delete Staff Profile -->
+<section class="danger-zone-card" style="margin-top: 32px;">
+    <div class="danger-zone-info">
+        <h4>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Danger Zone &bull; Delete Staff Profile</span>
+        </h4>
+        <p>Permanently delete {{ employee.name }} ({{ employee.employee_id }}). All attendance, salary calculations, transactions, and KYC documents will be permanently removed.</p>
+    </div>
+    <button type="button" class="danger-button" id="delete-employee-trigger-btn" style="padding: 8px 16px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="Permanently delete this staff member">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"></path>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+        </svg>
+        <span>Delete Staff</span>
+    </button>
+</section>
+
+<!-- Quick Payment Modal Dialog -->
+<dialog id="quick-payment-dialog" class="stock-dialog" style="max-width: 520px;" aria-labelledby="quick-payment-title">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" style="background: rgba(15,98,254,0.1); color: var(--primary, #0f62fe);">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                </svg>
+            </div>
+            <h2 id="quick-payment-title" class="stock-dialog-title">Disburse Salary Payment</h2>
+        </div>
+        
+        <div style="background: var(--surface-subtle, #f8fafc); border: 1px solid var(--line, #e2e8f0); border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span style="color: var(--ink-muted);">Staff Member:</span>
+                <strong>{{ employee.name }} ({{ employee.employee_id }})</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span style="color: var(--ink-muted);">Salary Month:</span>
+                <strong>{{ salary_month }}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+                <span style="color: var(--ink-muted);">Current Due:</span>
+                <strong id="modal-due-display" style="color: {% if month_summary.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">৳{{ month_summary.remaining_salary|floatformat:2 }}</strong>
+            </div>
+        </div>
+
+        <form id="quick-payment-form" onsubmit="submitQuickPayment(event)">
+            {% csrf_token %}
+            <input type="hidden" name="employee" value="{{ employee.id }}">
+            <input type="hidden" name="salary_month" value="{{ salary_month }}">
+            <input type="hidden" name="ajax" value="1">
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 4px;">
+                        Payment Amount (৳) <span style="color: var(--danger);">*</span>
+                    </label>
+                    <input type="number" step="0.01" min="1" id="quick-payment-amount" name="amount" value="{% if month_summary.remaining_salary > 0 %}{{ month_summary.remaining_salary|floatformat:2 }}{% else %}{{ month_summary.base_salary|floatformat:2 }}{% endif %}" class="form-input" required style="width: 100%; font-size: 14px; font-weight: 700; padding: 7px 10px;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 4px;">
+                        Payment Date <span style="color: var(--danger);">*</span>
+                    </label>
+                    <input type="date" id="quick-payment-date" name="payment_date" class="form-input" required style="width: 100%; padding: 7px 10px;">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 4px;">
+                        Payment Method <span style="color: var(--danger);">*</span>
+                    </label>
+                    <select name="payment_method" id="quick-payment-method" class="form-select" style="width: 100%; padding: 7px 10px;">
+                        <option value="Cash">Cash in Hand</option>
+                        <option value="bKash">bKash</option>
+                        <option value="Nagad">Nagad</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Rocket">Rocket</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 4px;">
+                        Payment Type <span style="color: var(--danger);">*</span>
+                    </label>
+                    <select name="payment_type" id="quick-payment-type" class="form-select" style="width: 100%; padding: 7px 10px;">
+                        <option value="Weekly">Weekly Installment</option>
+                        <option value="Partial">Partial Salary</option>
+                        <option value="Advance Adjustment">Advance Adjustment</option>
+                        <option value="Bonus">Bonus / Allowance</option>
+                        <option value="Other">Other Disbursal</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 4px;">
+                    Cheque / TrxID / Ref # (Optional)
+                </label>
+                <input type="text" name="reference_no" id="quick-payment-ref" class="form-input" placeholder="e.g. TrxID or Voucher No" style="width: 100%; padding: 6px 10px;">
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); margin-bottom: 4px;">
+                    Transaction Notes (Optional)
+                </label>
+                <input type="text" name="notes" id="quick-payment-notes" class="form-input" placeholder="Optional remarks" style="width: 100%; padding: 6px 10px;">
+            </div>
+
+            <div id="quick-payment-error" style="display: none; background: #fff1f0; border: 1px solid #ffa39e; color: #cf1322; padding: 8px 12px; border-radius: 4px; font-size: 12px; margin-bottom: 12px;"></div>
+
+            <div class="stock-dialog-actions" style="display: flex; justify-content: space-between; align-items: center;">
+                <a href="{% url 'payroll:payment-create' %}?employee_id={{ employee.id }}&month={{ salary_month }}&return_to=profile" style="font-size: 11px; color: var(--primary, #0f62fe); text-decoration: none;">
+                    Advanced Form &rarr;
+                </a>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="outline-button stock-dialog-cancel" onclick="closeQuickPaymentModal()">Cancel</button>
+                    <button type="submit" class="dark-button" id="quick-payment-submit-btn" style="padding: 8px 18px;">
+                        Confirm & Record Payment
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Delete Staff Confirmation Dialog -->
+<dialog id="delete-employee-dialog" class="stock-dialog" aria-labelledby="delete-employee-title" aria-describedby="delete-employee-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="delete-employee-title" class="stock-dialog-title">Delete Staff Profile?</h2>
+        </div>
+        <p id="delete-employee-desc" class="stock-dialog-message">
+            Are you sure you want to permanently delete <strong>{{ employee.name }}</strong> ({{ employee.employee_id }})? This action will permanently remove their attendance calendar, salary calculations, payment transactions, and all KYC documents. This action cannot be undone.
+        </p>
+        <form method="post" action="{% url 'payroll:employee-delete' employee.id %}" id="delete-employee-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="delete-employee-input" class="stock-dialog-input-label">
+                    To confirm this action, type <strong>YES</strong> in the box below:
+                </label>
+                <input
+                    type="text"
+                    id="delete-employee-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                    required
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="delete-employee-cancel-btn">Cancel</button>
+                <button type="submit" class="danger-solid-button" id="delete-employee-confirm-btn" disabled>
+                    <span class="btn-text">Yes, Delete Staff</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<!-- Document Image & PDF Lightbox Preview Modal -->
+<dialog id="doc-lightbox-dialog" class="stock-dialog" style="max-width: 820px; width: 95%; padding: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line);">
+    <div style="background: var(--surface, #ffffff); display: flex; flex-direction: column; max-height: 90vh;">
+        <!-- Lightbox Header -->
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--surface-subtle, #f8fafc);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span id="lightbox-doc-type-badge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #edf5ff; color: #0f62fe;">Document</span>
+                <h3 id="lightbox-doc-title" style="margin: 0; font-size: 15px; font-weight: 700; color: var(--ink-strong);">Preview Document</h3>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <a id="lightbox-download-link" href="#" download class="secondary-button" style="font-size: 11px; padding: 4px 10px; text-decoration: none;">
+                    ⬇️ Download
+                </a>
+                <button type="button" onclick="closeDocLightbox()" style="background: transparent; border: none; font-size: 20px; cursor: pointer; color: var(--ink-muted); padding: 0 4px; line-height: 1;">
+                    ✕
+                </button>
+            </div>
+        </div>
+        <!-- Lightbox Body -->
+        <div style="padding: 16px; overflow-y: auto; text-align: center; background: #0b0f19; min-height: 280px; display: flex; align-items: center; justify-content: center;">
+            <img id="lightbox-img" src="" alt="Document Preview" style="max-width: 100%; max-height: 72vh; border-radius: 6px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); object-fit: contain; display: none;">
+            <div id="lightbox-pdf-msg" style="display: none; color: #ffffff; padding: 30px;">
+                <span style="font-size: 48px; display: block; margin-bottom: 12px;">📄</span>
+                <strong style="font-size: 16px; display: block; margin-bottom: 8px;">PDF Document Attachment</strong>
+                <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">This document is stored as a PDF file.</p>
+                <a id="lightbox-pdf-link" href="#" target="_blank" class="dark-button" style="padding: 8px 18px; text-decoration: none;">Open PDF in New Tab</a>
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<script>
+// --- Global Real-time Financial & Live UI Handlers ---
+
+function showLiveToast(msg, isError = false) {
+    const banner = document.getElementById("live-toast-banner");
+    const text = document.getElementById("live-toast-text");
+    if (!banner || !text) return;
+    text.innerText = msg;
+    banner.style.background = isError ? "var(--danger, #da1e28)" : "#0f62fe";
+    banner.style.display = "flex";
+    banner.style.opacity = "1";
+    setTimeout(() => {
+        banner.style.opacity = "0";
+        setTimeout(() => { banner.style.display = "none"; }, 300);
+    }, 4000);
+}
+
+function updateFinancialDisplays(financials, stats) {
+    if (!financials) return;
+
+    const fmt = (num) => "৳" + Number(num || 0).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    // 1. Top 5 Metric Cards
+    const remainingEl = document.getElementById("metric-remaining-due");
+    if (remainingEl) {
+        remainingEl.innerText = fmt(financials.remaining_salary);
+        remainingEl.style.color = financials.remaining_salary > 0 ? "var(--danger, #da1e28)" : "var(--success, #198038)";
+    }
+    const paidEl = document.getElementById("metric-paid-month");
+    if (paidEl) {
+        paidEl.innerText = fmt(financials.total_paid);
+    }
+    const deductionsEl = document.getElementById("metric-total-deductions");
+    if (deductionsEl) {
+        deductionsEl.innerText = fmt(financials.total_deductions);
+    }
+    const absentSubEl = document.getElementById("metric-absent-subtitle");
+    if (absentSubEl) {
+        absentSubEl.innerText = "Absent: " + fmt(financials.absent_deduction);
+    }
+    const otSubEl = document.getElementById("metric-overtime-subtitle");
+    if (otSubEl) {
+        if (financials.overtime_pay > 0) {
+            otSubEl.style.display = "block";
+            otSubEl.innerText = "OT / Friday: +" + fmt(financials.overtime_pay);
+        } else {
+            otSubEl.style.display = "none";
+        }
+    }
+    const perDayEl = document.getElementById("metric-per-day-info");
+    if (perDayEl && financials.per_day_salary && financials.working_days) {
+        perDayEl.innerText = `${fmt(financials.per_day_salary)}/day (${financials.working_days} working days · ${financials.total_fridays || 4} Fridays off)`;
+    }
+    const advanceEl = document.getElementById("metric-advance-balance");
+    if (advanceEl && financials.advance_balance !== undefined) {
+        advanceEl.innerText = fmt(financials.advance_balance);
+        advanceEl.style.color = financials.advance_balance > 0 ? "#b25900" : "var(--ink-subtle)";
+    }
+
+    // 2. Quick Payment Modal Due Display
+    const modalDue = document.getElementById("modal-due-display");
+    if (modalDue) {
+        modalDue.innerText = fmt(financials.remaining_salary);
+        modalDue.style.color = financials.remaining_salary > 0 ? "var(--danger, #da1e28)" : "var(--success, #198038)";
+    }
+    const paymentAmountInput = document.getElementById("quick-payment-amount");
+    if (paymentAmountInput && financials.remaining_salary > 0) {
+        paymentAmountInput.value = Number(financials.remaining_salary).toFixed(2);
+    }
+
+    // 3. Navigation Tab Attendance Badge
+    const tabBadge = document.getElementById("nav-tab-attendance-badge");
+    if (tabBadge && stats) {
+        const otText = (stats.overtime_count > 0) ? ` · ${stats.overtime_count} OT` : "";
+        if (stats.absent_count > 0) {
+            tabBadge.style.background = "#fff1f0";
+            tabBadge.style.color = "#cf1322";
+            tabBadge.style.border = "1px solid #ffa39e";
+            tabBadge.innerHTML = `<span style="width: 6px; height: 6px; border-radius: 50%; background: #cf1322;"></span>${stats.present_count} Present · ${stats.absent_count} Absent${otText}`;
+        } else {
+            tabBadge.style.background = "#f6ffed";
+            tabBadge.style.color = "#389e0d";
+            tabBadge.style.border = "1px solid #b7eb8f";
+            tabBadge.innerHTML = `<span style="width: 6px; height: 6px; border-radius: 50%; background: #389e0d;"></span>${stats.present_count} Present${otText}`;
+        }
+    }
+
+    // 4. Overview Tab Breakdown Table (if rendered)
+    const tableNetPayable = document.getElementById("breakdown-net-payable");
+    if (tableNetPayable) tableNetPayable.innerText = fmt(financials.net_payable);
+    const tableTotalPaid = document.getElementById("breakdown-total-paid");
+    if (tableTotalPaid) tableTotalPaid.innerText = fmt(financials.total_paid);
+    const tableRemaining = document.getElementById("breakdown-remaining-balance");
+    if (tableRemaining) {
+        tableRemaining.innerText = fmt(financials.remaining_salary);
+        tableRemaining.style.color = financials.remaining_salary > 0 ? "var(--danger, #da1e28)" : "var(--success, #198038)";
+    }
+    const absentRow = document.getElementById("breakdown-absent-row");
+    const absentText = document.getElementById("breakdown-absent-text");
+    const absentAmount = document.getElementById("breakdown-absent-amount");
+    if (absentRow && absentText && absentAmount) {
+        if (financials.absent_days > 0) {
+            absentRow.style.display = "";
+            absentText.innerText = `Absenteeism Deduction (${financials.absent_days} days @ ৳${Number(financials.per_day_salary).toFixed(2)}/day)`;
+            absentAmount.innerText = "-" + fmt(financials.absent_deduction);
+        } else {
+            absentRow.style.display = "none";
+        }
+    }
+
+    const otRow = document.getElementById("breakdown-overtime-row");
+    const otText = document.getElementById("breakdown-overtime-text");
+    const otAmount = document.getElementById("breakdown-overtime-amount");
+    if (otRow && otText && otAmount) {
+        if (financials.overtime_days > 0) {
+            otRow.style.display = "";
+            otText.innerText = `⚡ Friday / Holiday Overtime (${financials.overtime_days} days @ ৳${Number(financials.per_day_salary).toFixed(2)}/day)`;
+            otAmount.innerText = "+" + fmt(financials.overtime_pay);
+        } else {
+            otRow.style.display = "none";
+        }
+    }
+
+    // 5. Overview Quick Stats Widget (if rendered)
+    if (stats) {
+        const op = document.getElementById("overview-stat-present");
+        if (op) op.innerText = stats.present_count + "d";
+        const oa = document.getElementById("overview-stat-absent");
+        if (oa) oa.innerText = stats.absent_count + "d";
+        const oh = document.getElementById("overview-stat-holiday");
+        if (oh) oh.innerText = stats.holiday_count + "d";
+        const oOtPay = document.getElementById("stat-overtime-pay");
+        if (oOtPay && financials.overtime_pay !== undefined) {
+            oOtPay.innerText = Number(financials.overtime_pay).toFixed(2);
+        }
+    }
+}
+
+// --- Quick Payment Modal Handlers ---
+
+function openQuickPaymentModal() {
+    const dialog = document.getElementById("quick-payment-dialog");
+    const dateInput = document.getElementById("quick-payment-date");
+    if (dateInput && !dateInput.value) {
+        const today = new Date().toISOString().split("T")[0];
+        dateInput.value = today;
+    }
+    const errorBox = document.getElementById("quick-payment-error");
+    if (errorBox) errorBox.style.display = "none";
+
+    if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+    } else {
+        dialog.setAttribute("open", "");
+    }
+    setTimeout(() => {
+        const amt = document.getElementById("quick-payment-amount");
+        if (amt) { amt.focus(); amt.select(); }
+    }, 100);
+}
+
+function closeQuickPaymentModal() {
+    const dialog = document.getElementById("quick-payment-dialog");
+    if (!dialog) return;
+    if (typeof dialog.close === "function") {
+        dialog.close();
+    } else {
+        dialog.removeAttribute("open");
+    }
+}
+
+function submitQuickPayment(e) {
+    e.preventDefault();
+    const form = document.getElementById("quick-payment-form");
+    const submitBtn = document.getElementById("quick-payment-submit-btn");
+    const errorBox = document.getElementById("quick-payment-error");
+
+    if (errorBox) errorBox.style.display = "none";
+    submitBtn.disabled = true;
+    submitBtn.innerText = "Recording...";
+
+    const formData = new FormData(form);
+
+    fetch("{% url 'payroll:payment-create' %}", {
+        method: "POST",
+        headers: {
+            "X-Requested-With": "XMLHttpRequest",
+        },
+        body: formData,
+    })
+    .then(r => r.json())
+    .then(data => {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Confirm & Record Payment";
+
+        if (data.success) {
+            closeQuickPaymentModal();
+            // Real-time instant financial numbers update on screen!
+            if (data.financials) {
+                updateFinancialDisplays(data.financials);
+            }
+            // Prepend new payment row if on Payments tab
+            if (data.payment) {
+                prependPaymentRow(data.payment, data.receipt_url);
+            }
+            showLiveToast(data.message);
+        } else {
+            if (errorBox) {
+                errorBox.innerText = data.error || "Could not record payment.";
+                errorBox.style.display = "block";
+            } else {
+                alert(data.error || "Could not record payment.");
+            }
+        }
+    })
+    .catch(err => {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Confirm & Record Payment";
+        console.error("Payment error:", err);
+        if (errorBox) {
+            errorBox.innerText = "Network or server error while recording payment.";
+            errorBox.style.display = "block";
+        } else {
+            alert("Network error while recording payment.");
+        }
+    });
+}
+
+function prependPaymentRow(p, receiptUrl) {
+    const tbody = document.getElementById("payments-table-body");
+    const emptyRow = document.getElementById("payments-empty-row");
+    if (emptyRow) emptyRow.style.display = "none";
+
+    const countEl = document.getElementById("nav-tab-payments-count");
+    if (countEl) {
+        countEl.innerText = parseInt(countEl.innerText || "0") + 1;
+    }
+
+    if (tbody) {
+        const tr = document.createElement("tr");
+        tr.style.borderBottom = "1px solid var(--line-subtle, #ebebeb)";
+        tr.style.background = "#f0fff4";
+        tr.innerHTML = `
+            <td style="padding: 10px 12px; font-weight: 600;">
+                <a href="${receiptUrl}" style="color: var(--primary, #0f62fe); text-decoration: none;">
+                    ${p.transaction_id}
+                </a>
+            </td>
+            <td style="padding: 10px 12px;">${p.payment_date}</td>
+            <td style="padding: 10px 12px;">{{ salary_month }}</td>
+            <td style="padding: 10px 12px;">${p.payment_type}</td>
+            <td style="padding: 10px 12px;">${p.payment_method}</td>
+            <td style="padding: 10px 12px; color: var(--ink-muted);">${p.reference_no || '-'}</td>
+            <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: var(--success, #198038);">
+                ৳${Number(p.amount).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+            </td>
+            <td style="padding: 10px 12px; text-align: center;">
+                <div style="display: flex; gap: 4px; justify-content: center;">
+                    <a href="${receiptUrl}" class="outline-button" style="font-size: 11px; padding: 2px 6px;">Receipt</a>
+                </div>
+            </td>
+        `;
+        tbody.insertBefore(tr, tbody.firstChild);
+    }
+}
+
+// --- Delete Employee Handlers ---
+(function() {
+    const triggerBtn = document.getElementById("delete-employee-trigger-btn");
+    const dialog = document.getElementById("delete-employee-dialog");
+    const cancelBtn = document.getElementById("delete-employee-cancel-btn");
+    const confirmInput = document.getElementById("delete-employee-input");
+    const confirmBtn = document.getElementById("delete-employee-confirm-btn");
+
+    if (!dialog) return;
+
+    if (confirmInput && confirmBtn) {
+        confirmInput.addEventListener("input", () => {
+            confirmBtn.disabled = confirmInput.value.trim() !== "YES";
+        });
+    }
+
+    if (triggerBtn) {
+        triggerBtn.addEventListener("click", () => {
+            if (confirmInput) {
+                confirmInput.value = "";
+            }
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+            }
+            if (typeof dialog.showModal === "function") {
+                dialog.showModal();
+            } else {
+                dialog.setAttribute("open", "");
+            }
+            if (confirmInput) {
+                setTimeout(() => confirmInput.focus(), 50);
+            }
+        });
+    }
+
+    if (cancelBtn) {
+        cancelBtn.addEventListener("click", () => {
+            if (typeof dialog.close === "function") {
+                dialog.close();
+            } else {
+                dialog.removeAttribute("open");
+            }
+        });
+    }
+
+    dialog.addEventListener("click", (e) => {
+        const rect = dialog.getBoundingClientRect();
+        if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+            rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+            dialog.close();
+        }
+    });
+
+    const paymentDialog = document.getElementById("quick-payment-dialog");
+    if (paymentDialog) {
+        paymentDialog.addEventListener("click", (e) => {
+            const rect = paymentDialog.getBoundingClientRect();
+            if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+                rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+                closeQuickPaymentModal();
+            }
+        });
+    }
+
+    const lightboxDialog = document.getElementById("doc-lightbox-dialog");
+    if (lightboxDialog) {
+        lightboxDialog.addEventListener("click", (e) => {
+            const rect = lightboxDialog.getBoundingClientRect();
+            if (rect.top > e.clientY || e.clientY > rect.top + rect.height ||
+                rect.left > e.clientX || e.clientX > rect.left + rect.width) {
+                closeDocLightbox();
+            }
+        });
+    }
+})();
+
+// --- Personal Document Lightbox Handlers ---
+function openDocLightbox(title, type, previewSrc, downloadSrc) {
+    const dialog = document.getElementById("doc-lightbox-dialog");
+    const titleEl = document.getElementById("lightbox-doc-title");
+    const badgeEl = document.getElementById("lightbox-doc-type-badge");
+    const imgEl = document.getElementById("lightbox-img");
+    const pdfMsg = document.getElementById("lightbox-pdf-msg");
+    const pdfLink = document.getElementById("lightbox-pdf-link");
+    const downloadLink = document.getElementById("lightbox-download-link");
+
+    if (!dialog) return;
+
+    if (titleEl) titleEl.innerText = title;
+    if (badgeEl) badgeEl.innerText = type;
+    if (downloadLink) {
+        downloadLink.href = downloadSrc || previewSrc;
+        downloadLink.setAttribute("download", title);
+    }
+
+    const isPdf = (previewSrc && previewSrc.toLowerCase().includes(".pdf")) ||
+                  (previewSrc && previewSrc.startsWith("data:application/pdf"));
+
+    if (isPdf) {
+        if (imgEl) imgEl.style.display = "none";
+        if (pdfMsg) {
+            pdfMsg.style.display = "block";
+            if (pdfLink) pdfLink.href = downloadSrc || previewSrc;
+        }
+    } else {
+        if (pdfMsg) pdfMsg.style.display = "none";
+        if (imgEl) {
+            imgEl.src = previewSrc;
+            imgEl.style.display = "block";
+        }
+    }
+
+    if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+    } else {
+        dialog.setAttribute("open", "");
+    }
+}
+
+function closeDocLightbox() {
+    const dialog = document.getElementById("doc-lightbox-dialog");
+    if (!dialog) return;
+    if (typeof dialog.close === "function") {
+        dialog.close();
+    } else {
+        dialog.removeAttribute("open");
+    }
+}
+
+// --- Smart Document Form Helpers ---
+(function() {
+    const typeSelect = document.getElementById("doc_type_select");
+    const titleInput = document.getElementById("doc_title_input");
+    const fileInput = document.getElementById("doc_file_input");
+    const previewBox = document.getElementById("doc-upload-preview-box");
+    const previewImg = document.getElementById("doc-upload-preview-img");
+    const previewName = document.getElementById("doc-upload-preview-name");
+
+    const defaultTitles = {
+        "National ID (NID)": "Staff National ID (NID)",
+        "Passport": "Staff Passport Copy",
+        "Father's NID": "Father's National ID (NID)",
+        "Mother's NID": "Mother's National ID (NID)",
+        "Driving License": "Driving License Copy",
+        "Birth Certificate": "Birth Certificate",
+        "Nominee / Guarantor NID": "Nominee / Guarantor NID Copy",
+        "Academic Certificate": "Academic Certificate",
+        "Appointment Letter": "Appointment & Joining Letter",
+        "Other": "Personal Document"
+    };
+
+    if (typeSelect && titleInput) {
+        typeSelect.addEventListener("change", function() {
+            const selected = typeSelect.value;
+            if (!titleInput.value || Object.values(defaultTitles).includes(titleInput.value)) {
+                if (defaultTitles[selected]) {
+                    titleInput.value = defaultTitles[selected];
+                }
+            }
+        });
+        // Initial setup if empty
+        if (!titleInput.value && defaultTitles[typeSelect.value]) {
+            titleInput.value = defaultTitles[typeSelect.value];
+        }
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener("change", function() {
+            if (this.files && this.files[0]) {
+                const file = this.files[0];
+                if (previewName) previewName.innerText = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+
+                if (file.type.startsWith("image/")) {
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        if (previewImg) previewImg.src = evt.target.result;
+                        if (previewBox) previewBox.style.display = "block";
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    if (previewImg) previewImg.style.display = "none";
+                    if (previewBox) previewBox.style.display = "block";
+                }
+            }
+        });
+    }
+})();
+</script>
+
+{% endblock %}

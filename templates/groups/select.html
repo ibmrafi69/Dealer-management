@@ -4,888 +4,1557 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Business Portfolio | AE AAFIA ENTERPRISE</title>
-    <!-- Link to external stylesheet with cache-buster -->
-    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=20261021">
+    <title>Aafia Enterprise - Dealer Management System</title>
+    <link rel="icon" type="image/x-icon" href="{% static 'images/favicon.ico' %}">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}?v=20261122_notif_07">
     <style>
-    /* Complete self-contained styling for Portfolio Page matching reference screenshot */
-    .portfolio-page {
-        background-color: #F7F9FE;
-        background-image:
-            radial-gradient(circle at 10% 15%, rgba(224, 242, 254, 0.45) 0%, transparent 40%),
-            radial-gradient(circle at 90% 12%, rgba(219, 234, 254, 0.5) 0%, transparent 45%),
-            radial-gradient(circle at 50% 90%, rgba(240, 245, 255, 0.6) 0%, transparent 60%);
-        min-height: 100vh;
-        color: #13264B;
-        font-family: Inter, "Segoe UI", Arial, sans-serif;
-        display: flex;
-        flex-direction: column;
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-        position: relative;
-        overflow-x: hidden;
-        -webkit-font-smoothing: antialiased;
-    }
-    .portfolio-bg-decor {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        z-index: 0;
-        overflow: hidden;
-    }
-    .decor-circle-top-right {
-        position: absolute;
-        top: 90px;
-        right: -90px;
-        width: 480px;
-        height: 480px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(219, 234, 254, 0.55) 0%, rgba(240, 246, 255, 0.15) 55%, transparent 75%);
-    }
-    .decor-circle-hero-left {
-        position: absolute;
-        top: 220px;
-        left: -70px;
-        width: 380px;
-        height: 380px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(224, 242, 254, 0.45) 0%, rgba(240, 248, 255, 0.15) 55%, transparent 75%);
-    }
-    .decor-dots-left {
-        position: absolute;
-        top: 175px;
-        left: 28px;
-        width: 60px;
-        height: 120px;
-        background-image: radial-gradient(#BFDBFE 2px, transparent 2px);
-        background-size: 18px 18px;
-        opacity: 0.75;
-    }
-    .decor-dots-right {
-        position: absolute;
-        bottom: 55px;
-        right: 28px;
-        width: 80px;
-        height: 60px;
-        background-image: radial-gradient(#BFDBFE 2px, transparent 2px);
-        background-size: 18px 18px;
-        opacity: 0.75;
-    }
-    .portfolio-container {
-        width: calc(100% - 176px);
-        max-width: 1544px;
-        margin-left: auto;
-        margin-right: auto;
-        box-sizing: border-box;
-        position: relative;
-        z-index: 10;
-    }
-    .main-content-flow {
-        flex: 1;
-        padding-bottom: 48px;
-    }
-    .portfolio-navbar {
-        width: 100%;
-        height: 86px;
-        background: #FFFFFF;
-        border-bottom: 1px solid #E6ECF5;
-        position: relative;
-        z-index: 20;
-        box-sizing: border-box;
-    }
-    .navbar-inner {
-        height: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-    .portfolio-brand {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        text-decoration: none;
-    }
-    .brand-logo {
-        width: 44px;
-        height: 44px;
-        background: #2878F0;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        box-shadow: 0 4px 10px rgba(40, 120, 240, 0.25);
-    }
-    .brand-text {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        line-height: 1;
-    }
-    .brand-name {
-        font-size: 20px;
-        font-weight: 750;
-        color: #14264A;
-        letter-spacing: -0.01em;
-    }
-    .brand-subtitle {
-        font-size: 14px;
-        color: #647899;
-        font-weight: 450;
-    }
-    .return-landing-btn {
-        height: 52px;
-        padding: 0 24px;
-        background: #FFFFFF;
-        border: 1px solid #C8D9FF;
-        border-radius: 15px;
-        color: #3568B8;
-        font-size: 15px;
-        font-weight: 600;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
-        box-sizing: border-box;
-    }
-    .return-landing-btn:hover {
-        background: #EFF5FF;
-        border-color: #AEC8FF;
-        transform: translateY(-1px);
-    }
-    .btn-arrow-left {
-        font-size: 16px;
-        line-height: 1;
-    }
-    .portfolio-message {
-        width: 100%;
-        margin-top: 12px;
-        min-height: 68px;
-        padding: 14px 22px;
-        background: #EAF8F2;
-        border: 1px solid #B9EBD7;
-        border-radius: 15px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        box-sizing: border-box;
-        box-shadow: 0 4px 16px rgba(18, 185, 129, 0.08);
-    }
-    .message-icon-circle {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: #12B981;
-        color: #FFFFFF;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-    .message-text {
-        font-size: 14px;
-        font-weight: 600;
-        color: #174F3D;
-        line-height: 1.4;
-    }
-    .portfolio-hero {
-        text-align: center;
-        margin-top: 18px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-    }
-    .hero-badge {
-        height: 46px;
-        width: 244px;
-        background: #E6F0FF;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        box-sizing: border-box;
-    }
-    .badge-text {
-        font-size: 14px;
-        font-weight: 650;
-        color: #4384ED;
-        letter-spacing: 0.06em;
-    }
-    .hero-heading {
-        margin: 8px 0 0;
-        font-size: 72px;
-        line-height: 1.08;
-        font-weight: 800;
-        letter-spacing: -2.5px;
-        white-space: nowrap;
-    }
-    .heading-dealer {
-        color: #12254A;
-    }
-    .heading-management {
-        color: #2563EB;
-    }
-    .hero-subtitle {
-        margin: 12px 0 0;
-        font-size: 23px;
-        line-height: 1.4;
-        color: #647899;
-        font-weight: 450;
-    }
-    .portfolio-group-grid {
-        margin-top: 38px;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 28px;
-        width: 100%;
-    }
-    .portfolio-group-card {
-        height: 350px;
-        border-radius: 24px;
-        border-width: 1px;
-        border-style: solid;
-        padding: 26px 28px;
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        box-sizing: border-box;
-        cursor: pointer;
-        transition: transform 180ms ease, box-shadow 180ms ease;
-        user-select: none;
-        outline: none;
-    }
-    .portfolio-group-card:hover {
-        transform: translateY(-2px);
-    }
-    .card-corner-shape {
-        position: absolute;
-        top: -25px;
-        right: -25px;
-        width: 150px;
-        height: 150px;
-        border-radius: 50%;
-        pointer-events: none;
-        z-index: 1;
-    }
-    .card-top-row {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        width: 100%;
-    }
-    .card-icon-badge {
-        width: 84px;
-        height: 84px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-    .card-options-menu {
-        width: 32px;
-        height: 32px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #647899;
-        cursor: pointer;
-        border-radius: 8px;
-        transition: background-color 150ms ease, color 150ms ease;
-        margin-top: 4px;
-    }
-    .card-options-menu:hover {
-        background: rgba(100, 120, 153, 0.12);
-        color: #13264B;
-    }
-    .card-titles-block {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        flex-direction: column;
-        margin-top: 10px;
-        gap: 3px;
-    }
-    .card-code {
-        font-size: 13.5px;
-        font-weight: 700;
-        color: #4B6180;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        line-height: 1;
-    }
-    .card-name {
-        margin: 0;
-        font-size: 25px;
-        font-weight: 750;
-        color: #13264B;
-        line-height: 1.2;
-        letter-spacing: -0.02em;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .portfolio-group-stats {
-        position: relative;
-        z-index: 2;
-        margin-top: 16px;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        width: 100%;
-    }
-    .stat-panel {
-        height: 62px;
-        border-radius: 14px;
-        padding: 10px 14px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        box-sizing: border-box;
-    }
-    .stat-icon {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-    }
-    .stat-info {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        line-height: 1.15;
-        min-width: 0;
-    }
-    .stat-count {
-        font-size: 18px;
-        font-weight: 750;
-        color: #13264B;
-    }
-    .stat-text {
-        font-size: 13px;
-        font-weight: 500;
-        color: #647899;
-    }
-    .portfolio-group-action {
-        position: relative;
-        z-index: 2;
-        margin-top: 16px;
-        width: 100%;
-    }
-    .action-form {
-        margin: 0;
-        width: 100%;
-    }
-    .open-group-btn {
-        width: 100%;
-        height: 53px;
-        border: none;
-        border-radius: 15px;
-        font-size: 15px;
-        font-weight: 700;
-        color: #FFFFFF;
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0 24px;
-        cursor: pointer;
-        transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
-        box-sizing: border-box;
-    }
-    .open-group-btn:hover {
-        transform: translateY(-2px);
-    }
-    .open-group-btn .btn-text {
-        color: #FFFFFF;
-        letter-spacing: 0.01em;
-    }
-    .open-group-btn .btn-arrow {
-        position: absolute;
-        right: 24px;
-        font-size: 18px;
-        line-height: 1;
-        transition: transform 180ms ease;
-    }
-    .open-group-btn:hover .btn-arrow {
-        transform: translateX(4px);
-    }
-    /* Theme Colors */
-    .portfolio-group-card.theme-green {
-        background: #F2FBF6;
-        border-color: #CDEFE0;
-        box-shadow: 0 10px 28px rgba(7, 135, 84, 0.05);
-    }
-    .portfolio-group-card.theme-green .card-corner-shape {
-        background: #078754;
-        opacity: 0.08;
-    }
-    .portfolio-group-card.theme-green .card-icon-badge {
-        background: #C9F4E0;
-        color: #078754;
-    }
-    .portfolio-group-card.theme-green .stat-panel {
-        background: #E0F6EB;
-    }
-    .portfolio-group-card.theme-green .stat-icon {
-        color: #078754;
-    }
-    .portfolio-group-card.theme-green .open-group-btn {
-        background: #078754;
-    }
-    .portfolio-group-card.theme-green .open-group-btn:hover {
-        background: #056e44;
-        box-shadow: 0 4px 14px rgba(7, 135, 84, 0.3);
-    }
-    .portfolio-group-card.theme-orange {
-        background: #FFFAEF;
-        border-color: #FFE8B8;
-        box-shadow: 0 10px 28px rgba(238, 138, 0, 0.05);
-    }
-    .portfolio-group-card.theme-orange .card-corner-shape {
-        background: #EE8A00;
-        opacity: 0.08;
-    }
-    .portfolio-group-card.theme-orange .card-icon-badge {
-        background: #FFE9B8;
-        color: #EE8A00;
-    }
-    .portfolio-group-card.theme-orange .stat-panel {
-        background: #FFF0CD;
-    }
-    .portfolio-group-card.theme-orange .stat-icon {
-        color: #EE8A00;
-    }
-    .portfolio-group-card.theme-orange .open-group-btn {
-        background: #EE8A00;
-    }
-    .portfolio-group-card.theme-orange .open-group-btn:hover {
-        background: #cf7800;
-        box-shadow: 0 4px 14px rgba(238, 138, 0, 0.3);
-    }
-    .portfolio-group-card.theme-blue {
-        background: #F1F7FF;
-        border-color: #CFE1FF;
-        box-shadow: 0 10px 28px rgba(23, 99, 237, 0.05);
-    }
-    .portfolio-group-card.theme-blue .card-corner-shape {
-        background: #1763ED;
-        opacity: 0.08;
-    }
-    .portfolio-group-card.theme-blue .card-icon-badge {
-        background: #D0E1FF;
-        color: #1763ED;
-    }
-    .portfolio-group-card.theme-blue .stat-panel {
-        background: #E1EDFF;
-    }
-    .portfolio-group-card.theme-blue .stat-icon {
-        color: #1763ED;
-    }
-    .portfolio-group-card.theme-blue .open-group-btn {
-        background: #1763ED;
-    }
-    .portfolio-group-card.theme-blue .open-group-btn:hover {
-        background: #114ebd;
-        box-shadow: 0 4px 14px rgba(23, 99, 237, 0.3);
-    }
-    .portfolio-group-card.theme-purple {
-        background: #FAF5FF;
-        border-color: #E9D5FF;
-        box-shadow: 0 10px 28px rgba(126, 34, 206, 0.05);
-    }
-    .portfolio-group-card.theme-purple .card-corner-shape {
-        background: #9333EA;
-        opacity: 0.08;
-    }
-    .portfolio-group-card.theme-purple .card-icon-badge {
-        background: #F3E8FF;
-        color: #7E22CE;
-    }
-    .portfolio-group-card.theme-purple .stat-panel {
-        background: #F3E8FF;
-    }
-    .portfolio-group-card.theme-purple .stat-icon {
-        color: #7E22CE;
-    }
-    .portfolio-group-card.theme-purple .open-group-btn {
-        background: #7E22CE;
-    }
-    .portfolio-create-bar {
-        margin-top: 28px;
-        height: 98px;
-        width: 100%;
-        background: #F6EFFF;
-        border: 1px solid #D8B5FF;
-        border-radius: 20px;
-        padding: 18px 28px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        box-sizing: border-box;
-    }
-    .create-bar-left {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-    }
-    .plus-box-outer {
-        width: 80px;
-        height: 68px;
-        border-radius: 17px;
-        background: #FFFFFF;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        box-shadow: 0 2px 6px rgba(116, 40, 232, 0.06);
-    }
-    .plus-box-inner {
-        width: 50px;
-        height: 50px;
-        border-radius: 12px;
-        background: #7428E8;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .create-bar-text {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-    .create-bar-title {
-        margin: 0;
-        font-size: 20px;
-        font-weight: 750;
-        color: #17264B;
-        letter-spacing: -0.01em;
-    }
-    .create-bar-desc {
-        margin: 0;
-        font-size: 15px;
-        color: #687A9A;
-        font-weight: 450;
-    }
-    .create-bar-right {
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-    }
-    .create-group-btn {
-        height: 52px;
-        width: 190px;
-        border-radius: 15px;
-        background: #6D28D9;
-        color: #FFFFFF;
-        font-size: 15px;
-        font-weight: 700;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        box-sizing: border-box;
-        transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
-    }
-    .create-group-btn:hover {
-        background: #5B21B6;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 14px rgba(109, 40, 217, 0.35);
-    }
-    .create-group-btn .btn-arrow {
-        font-size: 17px;
-        line-height: 1;
-    }
-    .portfolio-footer {
-        width: 100%;
-        text-align: center;
-        padding: 24px 0 32px;
-        font-size: 13px;
-        color: #647899;
-        font-weight: 500;
-        letter-spacing: 0.02em;
-        position: relative;
-        z-index: 10;
-    }
-    /* Responsive Media Queries */
-    @media (max-width: 1199px) and (min-width: 768px) {
-        .portfolio-container {
-            width: calc(100% - 48px);
+        /* ==========================================================================
+           Premium Enterprise Workspace Theme (Clean, Focused, Centered Layout)
+           ========================================================================== */
+        :root {
+            --bg-base: #f8fafc;
+            --bg-surface: #ffffff;
+            --border-light: #e2e8f0;
+            --border-subtle: #edf2f7;
+            --text-heading: #0f172a;
+            --text-body: #334155;
+            --text-muted: #64748b;
+            --text-subtle: #94a3b8;
+            --primary-blue: #2563eb;
+            --primary-hover: #1d4ed8;
+            --font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        .portfolio-group-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
         }
-        .hero-heading {
-            font-size: 56px;
-            white-space: normal;
+
+        body.clean-workspace-page {
+            font-family: var(--font-family);
+            background-color: var(--bg-base);
+            background-image:
+                radial-gradient(circle at 50% -90px, rgba(219, 234, 254, 0.65) 0%, rgba(241, 245, 249, 0.45) 45%, #f8fafc 100%);
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            color: var(--text-body);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
         }
-        .card-name {
-            font-size: 22px;
+
+        .workspace-center-wrap {
+            width: 100%;
+            max-width: 1220px;
+            margin: 0 auto;
+            padding: 0 28px;
         }
-    }
-    @media (max-width: 767px) {
-        .portfolio-navbar {
-            height: auto;
-            padding: 14px 0;
+
+        /* --------------------------------------------------------------------------
+           Top Brand Navigation Header (Clean & Minimal)
+           -------------------------------------------------------------------------- */
+        .workspace-top-nav {
+            width: 100%;
+            padding: 24px 0 18px 0;
         }
-        .navbar-inner {
-            width: calc(100% - 32px);
-            flex-wrap: wrap;
+
+        .workspace-top-nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand-logo-link {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .brand-cube-svg {
+            flex-shrink: 0;
+            filter: drop-shadow(0 2px 8px rgba(37, 99, 235, 0.3));
+        }
+
+        .brand-text-stack {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.25;
+        }
+
+        .brand-main-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.01em;
+        }
+
+        .brand-sub-title {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 450;
+        }
+
+        .nav-right-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        /* Topbar Notifications Bell & Flyout Menu */
+        .topbar-notifications-anchor {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .topbar-notifications-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 1px solid var(--border-light, #e2e8f0);
+            color: var(--text-muted, #475569);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .topbar-notifications-btn:hover,
+        .topbar-notifications-anchor.open .topbar-notifications-btn {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+        .notification-badge {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+        .notifications-dropdown-menu {
+            display: none !important;
+            position: absolute !important;
+            top: calc(100% + 10px) !important;
+            right: 0 !important;
+            width: 330px !important;
+            background: #ffffff !important;
+            border: 1px solid var(--border-light, #e2e8f0) !important;
+            border-radius: 14px !important;
+            box-shadow: 0 14px 35px -4px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.06) !important;
+            z-index: 1050 !important;
+            overflow: hidden !important;
+            text-align: left !important;
+        }
+        .topbar-notifications-anchor.open .notifications-dropdown-menu {
+            display: block !important;
+        }
+        .notifications-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: #fafafa;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .notifications-header-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .notifications-header-title strong {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .notifications-count-pill {
+            padding: 2px 7px;
+            border-radius: 10px;
+            background: #fee2e2;
+            color: #b91c1c;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .btn-clear-notifs {
+            background: none;
+            border: none;
+            color: #2563eb;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+        }
+        .btn-clear-notifs:hover {
+            text-decoration: underline;
+        }
+        .notifications-list {
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .notification-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid #f8fafc;
+            transition: background 0.12s ease;
+        }
+        .notification-item:hover {
+            background: #f8fafc;
+        }
+        .notification-item.unread {
+            background: #f0f7ff;
+        }
+        .notif-icon-box {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .notif-info { background: #eff6ff; color: #2563eb; }
+        .notif-success { background: #ecfdf5; color: #059669; }
+        .notif-warning { background: #fffbeb; color: #d97706; }
+        .notif-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .notif-title {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.3;
+        }
+        .notif-desc {
+            font-size: 12px;
+            color: #64748b;
+            margin: 3px 0 4px;
+            line-height: 1.4;
+        }
+        .notif-time {
+            font-size: 11px;
+            color: #94a3b8;
+        }
+        .notifications-footer {
+            padding: 10px 16px;
+            background: #fafafa;
+            border-top: 1px solid #f1f5f9;
+            text-align: center;
+        }
+        .notifications-empty {
+            padding: 32px 16px;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .offline-badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            color: #059669;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .back-landing-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 7px 14px;
+            border-radius: 8px;
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            transition: all 0.15s ease;
+        }
+
+        .back-landing-btn:hover {
+            color: var(--primary-blue);
+            border-color: #bfdbfe;
+            background: #eff6ff;
+        }
+
+        /* --------------------------------------------------------------------------
+           Main Body Flow
+           -------------------------------------------------------------------------- */
+        .workspace-main-content {
+            flex-grow: 1;
+            padding-bottom: 50px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        /* Alert Notification Banner */
+        .workspace-alert-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 12px;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .workspace-alert-text {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13.5px;
+            color: #1e40af;
+            font-weight: 500;
+        }
+
+        /* --------------------------------------------------------------------------
+           Greeting Hero Banner with 4 Metrics & 3D Warehouse Illustration
+           -------------------------------------------------------------------------- */
+        .greeting-hero-banner {
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            border-radius: 20px;
+            padding: 26px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.025);
+            background-image: radial-gradient(circle at 88% 50%, rgba(219, 234, 254, 0.45) 0%, transparent 60%);
+        }
+
+        .greeting-text-area {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            max-width: 68%;
+            z-index: 2;
+        }
+
+        .greeting-header-row {
+            display: flex;
+            align-items: flex-start;
             gap: 14px;
         }
-        .portfolio-container {
-            width: calc(100% - 32px);
+
+        .greeting-blue-bar {
+            width: 4px;
+            height: 32px;
+            background: var(--primary-blue);
+            border-radius: 4px;
+            flex-shrink: 0;
+            margin-top: 3px;
         }
-        .hero-heading {
-            font-size: clamp(28px, 8.5vw, 44px);
-            white-space: normal;
-            letter-spacing: -1.2px;
+
+        .greeting-main-heading {
+            font-size: 25px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.015em;
+            line-height: 1.2;
+        }
+
+        .greeting-main-heading span {
+            color: var(--primary-blue);
+        }
+
+        .greeting-desc-text {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 5px;
+            font-weight: 450;
+        }
+
+        .greeting-metric-deck {
             display: flex;
+            align-items: center;
+            gap: 12px;
             flex-wrap: wrap;
-            justify-content: center;
-            gap: 6px;
         }
-        .hero-subtitle {
+
+        .metric-pill-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.02);
+            min-width: 135px;
+        }
+
+        .metric-pill-box.purple { background: #faf5ff; border-color: #e9d5ff; color: #7c3aed; }
+        .metric-pill-box.cyan { background: #f0f9ff; border-color: #bae6fd; color: #0284c7; }
+        .metric-pill-box.green { background: #f0fdf4; border-color: #bbf7d0; color: #16a34a; }
+        .metric-pill-box.orange { background: #fff7ed; border-color: #fed7aa; color: #ea580c; }
+
+        .metric-icon-wrap {
             font-size: 18px;
-        }
-        .card-name {
-            font-size: 24px;
-        }
-        .portfolio-group-grid {
-            grid-template-columns: 1fr;
-        }
-        .portfolio-group-card {
-            height: auto;
-            min-height: 338px;
-        }
-        .portfolio-create-bar {
-            height: auto;
-            flex-direction: column;
-            align-items: stretch;
-            gap: 18px;
-            padding: 20px;
-        }
-        .create-bar-right,
-        .create-group-btn {
-            width: 100%;
+            display: flex;
+            align-items: center;
             justify-content: center;
         }
-    }
+
+        .metric-data-stack {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+        }
+
+        .metric-value-num {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .metric-label-txt {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .warehouse-art-wrap {
+            flex-shrink: 0;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --------------------------------------------------------------------------
+           Section: Choose a Business Group
+           -------------------------------------------------------------------------- */
+        .section-headline-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .section-headline-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title-icon {
+            color: var(--primary-blue);
+            flex-shrink: 0;
+        }
+
+        .section-headline-titles {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .section-primary-heading {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.015em;
+        }
+
+        .section-secondary-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .grid-list-toggle {
+            display: inline-flex;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            padding: 2px;
+        }
+
+        .toggle-view-button {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .toggle-view-button.active {
+            background: #eff6ff;
+            color: var(--primary-blue);
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.15);
+        }
+
+        /* 3-Column Business Group Cards Grid */
+        .business-groups-deck {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .business-card-item {
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            border-radius: 18px;
+            padding: 22px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        }
+
+        .business-card-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.08);
+            border-color: #cbd5e1;
+        }
+
+        /* Radial Glow on Top Corner */
+        .business-card-item.theme-green::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle at top left, rgba(16, 185, 129, 0.12) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .business-card-item.theme-orange::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle at top left, rgba(245, 158, 11, 0.12) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .business-card-item.theme-blue::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle at top left, rgba(37, 99, 235, 0.12) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .card-header-segment {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .monogram-badge-box {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            flex-shrink: 0;
+        }
+
+        .monogram-badge-box.badge-green { background: #d1fae5; color: #059669; border: 1px solid #a7f3d0; }
+        .monogram-badge-box.badge-orange { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
+        .monogram-badge-box.badge-blue { background: #dbeafe; color: #2563eb; border: 1px solid #bfdbfe; }
+        .monogram-badge-box.badge-purple { background: #ede9fe; color: #7c3aed; border: 1px solid #ddd6fe; }
+
+        .group-naming-stack {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .group-main-name {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text-heading);
+            margin: 0;
+            line-height: 1.25;
+        }
+
+        .group-category-desc {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .card-menu-anchor {
+            position: relative;
+        }
+
+        .card-menu-trigger-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-subtle);
+            cursor: pointer;
+            padding: 4px 6px;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .card-menu-trigger-btn:hover {
+            color: var(--text-heading);
+            background: #f1f5f9;
+        }
+
+        .card-menu-popup {
+            display: none;
+            position: absolute;
+            top: 100%;
+            right: 0;
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+            padding: 6px;
+            min-width: 140px;
+            z-index: 50;
+        }
+
+        .card-menu-anchor:focus-within .card-menu-popup,
+        .card-menu-anchor:hover .card-menu-popup {
+            display: block;
+        }
+
+        .menu-popup-code {
+            display: block;
+            padding: 6px 10px;
+            font-size: 11.5px;
+            color: var(--text-muted);
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+
+        .menu-popup-delete-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: #dc2626;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 10px;
+            text-align: left;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .menu-popup-delete-btn:hover {
+            background-color: #fef2f2;
+        }
+
+        /* Stats Row */
+        .card-stats-row {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            margin-bottom: 22px;
+            padding-top: 12px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .stat-badge-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13.5px;
+            color: var(--text-heading);
+            font-weight: 600;
+        }
+
+        .stat-badge-item svg {
+            color: #64748b;
+            flex-shrink: 0;
+        }
+
+        .stat-badge-item span.stat-num {
+            font-weight: 800;
+        }
+
+        .stat-badge-item span.stat-name {
+            color: var(--text-muted);
+            font-weight: 450;
+        }
+
+        /* Open Workspace CTA Button */
+        .open-workspace-submit-btn {
+            width: 100%;
+            height: 44px;
+            background-color: var(--primary-blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 11px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+            transition: all 0.15s ease;
+            text-decoration: none;
+        }
+
+        .open-workspace-submit-btn:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+        }
+
+        .open-workspace-submit-btn .arrow-motion {
+            transition: transform 0.15s ease;
+        }
+
+        .open-workspace-submit-btn:hover .arrow-motion {
+            transform: translateX(3px);
+        }
+
+        /* --------------------------------------------------------------------------
+           Section: Universal Enterprise Modules
+           -------------------------------------------------------------------------- */
+        .universal-modules-deck {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .universal-card-box {
+            background: #ffffff;
+            border: 1px solid var(--border-light);
+            border-radius: 18px;
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        }
+
+        .universal-card-box:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.08);
+            border-color: #cbd5e1;
+        }
+
+        .module-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .module-icon-container {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .module-icon-container.credit { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+        .module-icon-container.memo { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+        .module-icon-container.salary { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+
+        .module-count-pill {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-heading);
+            background: #f8fafc;
+            border: 1px solid var(--border-light);
+            padding: 4px 11px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .module-name-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-heading);
+            margin: 12px 0 5px 0;
+        }
+
+        .module-explanation-p {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .module-action-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            border-radius: 9px;
+            background: #f8fafc;
+            border: 1px solid var(--border-light);
+            color: var(--text-heading);
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+
+        .module-action-link:hover {
+            background: var(--primary-blue);
+            border-color: var(--primary-blue);
+            color: #ffffff;
+        }
+
+        /* --------------------------------------------------------------------------
+           Section: Create New Group Banner
+           -------------------------------------------------------------------------- */
+        .create-group-card-banner {
+            background: #ffffff;
+            background-image: linear-gradient(135deg, rgba(239, 246, 255, 0.7) 0%, rgba(255, 255, 255, 1) 100%);
+            border: 1px solid #dbeafe;
+            border-radius: 18px;
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.03);
+        }
+
+        .banner-left-unit {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .banner-cube-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: var(--primary-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .banner-text-unit {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .banner-h2-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-heading);
+            margin: 0;
+        }
+
+        .banner-p-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .add-group-button-link {
+            background: var(--primary-blue);
+            color: #ffffff;
+            padding: 11px 22px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+            transition: all 0.15s ease;
+        }
+
+        .add-group-button-link:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+        }
+
+        /* Screen reader utility for test assertions */
+        .sr-only {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 992px) {
+            .business-groups-deck,
+            .universal-modules-deck {
+                grid-template-columns: 1fr;
+            }
+            .greeting-hero-banner {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .greeting-text-area {
+                max-width: 100%;
+            }
+            .warehouse-art-wrap {
+                display: none;
+            }
+            .create-group-card-banner {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .add-group-button-link {
+                width: 100%;
+                justify-content: center;
+            }
+        }
     </style>
 </head>
-<body class="portfolio-page">
-    <!-- Subtle Background Decorations matching reference -->
-    <div class="portfolio-bg-decor" aria-hidden="true">
-        <span class="decor-circle-top-right"></span>
-        <span class="decor-circle-hero-left"></span>
-        <span class="decor-dots-left"></span>
-        <span class="decor-dots-right"></span>
-    </div>
+<body class="clean-workspace-page">
 
-    <!-- 1. Navbar -->
-    <header class="portfolio-navbar">
-        <div class="portfolio-container navbar-inner">
-            <a class="portfolio-brand" href="{% url 'landing' %}">
-                <div class="brand-logo" aria-hidden="true">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                    </svg>
-                </div>
-                <div class="brand-text">
-                    <span class="brand-name">AE AAFIA ENTERPRISE</span>
-                    <span class="brand-subtitle">Dealer Management System</span>
+    <!-- Top Minimal Navigation Header -->
+    <header class="workspace-top-nav">
+        <div class="workspace-center-wrap workspace-top-nav-inner">
+            <a href="{% url 'landing' %}" class="brand-logo-link" title="AAFIA ENTERPRISE">
+                <!-- 3D Isometric Blue Cube Logo -->
+                <svg class="brand-cube-svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 22 7.5 22 17.5 12 23 2 17.5 2 7.5" fill="rgba(37, 99, 235, 0.25)"></polygon>
+                    <polyline points="2 7.5 12 13 22 7.5"></polyline>
+                    <line x1="12" y1="13" x2="12" y2="23"></line>
+                </svg>
+                <div class="brand-text-stack">
+                    <span class="brand-main-title">AAFIA ENTERPRISE</span>
+                    <span class="brand-sub-title">Dealer Management System</span>
                 </div>
             </a>
 
-            <div class="navbar-actions">
-                <a class="return-landing-btn" href="{% url 'landing' %}">
-                    <span class="btn-arrow-left" aria-hidden="true">&larr;</span>
-                    <span>Return to Landing</span>
-                </a>
+            <div class="nav-right-actions">
+                <div class="offline-badge-pill" style="background: #ecfdf5; border-color: #a7f3d0; color: #059669;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                        <path d="M2 12h20"></path>
+                    </svg>
+                    <span>Cloud Active</span>
+                </div>
+
+                <!-- Interactive Notifications Bell -->
+                <div class="topbar-notifications-anchor" id="topbar-notifications-anchor">
+                    <button type="button" class="topbar-notifications-btn" id="topbar-notifications-trigger" aria-haspopup="true" aria-expanded="false" title="System Notifications and Alerts">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                        {% if unread_notifications_count %}
+                        <span class="notification-badge" id="notification-badge">{{ unread_notifications_count }}</span>
+                        {% endif %}
+                    </button>
+
+                    <div class="notifications-dropdown-menu" id="topbar-notifications-menu" role="menu">
+                        <div class="notifications-header">
+                            <div class="notifications-header-title">
+                                <strong>Notifications</strong>
+                                {% if unread_notifications_count %}
+                                <span class="notifications-count-pill" id="notif-count-pill">{{ unread_notifications_count }} New</span>
+                                {% endif %}
+                            </div>
+                            <button type="button" class="btn-clear-notifs" id="btn-mark-all-read" title="Mark all as read">
+                                Mark all read
+                            </button>
+                        </div>
+
+                        <div class="notifications-list" id="notifications-list">
+                            {% for n in notifications %}
+                            <div class="notification-item {% if n.unread %}unread{% endif %}">
+                                <div class="notif-icon-box notif-{{ n.type }}">
+                                    {% if n.icon == 'workspace' %}
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                    {% elif n.icon == 'sales' %}
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                    {% elif n.icon == 'stock' %}
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                                    {% else %}
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                    {% endif %}
+                                </div>
+                                <div class="notif-content">
+                                    <strong class="notif-title">{{ n.title }}</strong>
+                                    <p class="notif-desc">{{ n.desc }}</p>
+                                    <span class="notif-time">{{ n.time }}</span>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="notifications-empty">
+                                <p>No new notifications</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="notifications-footer" style="padding: 10px 16px; background: #fafafa; border-top: 1px solid #f1f5f9; text-align: center;">
+                            <a href="{% url 'group-select' %}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 7px 12px; border-radius: 8px; background: #eff6ff; color: #2563eb; font-size: 12.5px; font-weight: 600; text-decoration: none; border: 1px solid #bfdbfe; transition: all 0.15s ease;">
+                                <span>Go to Main Dashboard &rarr;</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive User Profile Dropdown -->
+                <div class="topbar-user-dropdown-anchor" id="topbar-user-anchor">
+                    <button type="button" class="topbar-user-profile topbar-user-profile-btn" id="topbar-user-trigger" aria-haspopup="true" aria-expanded="false" title="Account settings, password, company name &amp; address">
+                        <span class="topbar-avatar">{% if request.user.is_authenticated %}{{ request.user.first_name|default:request.user.username|slice:':2'|upper }}{% else %}AD{% endif %}</span>
+                        <span class="topbar-user-name">{% if request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.username|title }}{% else %}Administrator{% endif %}</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="user-arrow-icon">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div class="user-dropdown-menu" id="topbar-user-menu" role="menu">
+                        <div class="dropdown-user-header">
+                            <strong>{% if request.user.is_authenticated %}{{ request.user.get_full_name|default:request.user.username|title }}{% else %}Administrator{% endif %}</strong>
+                            <span class="user-email-txt">{{ request.user.email|default:request.user.username }}</span>
+                            <div class="active-workspace-pill">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                                </svg>
+                                <span>{{ current_group.name|default:'Account Hub' }}</span>
+                            </div>
+                        </div>
+
+                        <div class="dropdown-menu-list">
+                            <a href="{% url 'user-profile' %}" class="dropdown-menu-item" role="menuitem">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                                <div class="dropdown-item-meta">
+                                    <strong>Account &amp; Address</strong>
+                                    <span>Update name, phone and office address</span>
+                                </div>
+                            </a>
+
+                            <a href="{% url 'workspace-settings' %}" class="dropdown-menu-item" role="menuitem">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                                </svg>
+                                <div class="dropdown-item-meta">
+                                    <strong>Company &amp; Workspaces</strong>
+                                    <span>Rename company or switch brands</span>
+                                </div>
+                            </a>
+
+                            <a href="{% url 'change-password' %}" class="dropdown-menu-item" role="menuitem">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                                <div class="dropdown-item-meta">
+                                    <strong>Change Password</strong>
+                                    <span>Update account security password</span>
+                                </div>
+                            </a>
+
+                            <a href="{% url 'group-select' %}" class="dropdown-menu-item" role="menuitem">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                    <polyline points="2 17 12 22 22 17"></polyline>
+                                    <polyline points="2 12 12 17 22 12"></polyline>
+                                </svg>
+                                <div class="dropdown-item-meta">
+                                    <strong>All Groups &amp; Modules</strong>
+                                    <span>Credit, Memos, Salary &amp; Workspaces</span>
+                                </div>
+                            </a>
+                        </div>
+
+                        <div class="dropdown-menu-divider"></div>
+
+                        <form method="post" action="{% url 'logout' %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" class="dropdown-logout-btn" role="menuitem">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                    <polyline points="16 17 21 12 16 7"></polyline>
+                                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                                </svg>
+                                <span>Log Out</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <form method="post" action="{% url 'logout' %}" style="margin: 0; display: inline-flex;">
+                    {% csrf_token %}
+                    <button type="submit" class="back-landing-btn logout-header-btn" title="Log out of your account" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #dc2626; padding: 7px 15px; border-radius: 8px; background: #ffffff; border: 1px solid #fecaca; transition: all 0.15s ease;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                        <span>Logout</span>
+                    </button>
+                </form>
             </div>
         </div>
     </header>
 
-    <!-- 2. Conditional Message Banner -->
-    {% if messages %}
-    <div class="portfolio-container">
-        {% for message in messages %}
-        <div class="portfolio-message portfolio-message-{{ message.tags|default:'info' }}" role="alert">
-            <div class="message-icon-circle" aria-hidden="true">
-                {% if message.tags == 'error' %}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                {% elif message.tags == 'warning' %}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                {% else %}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                {% endif %}
-            </div>
-            <div class="message-text">
-                {{ message }}
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-    {% endif %}
+    <!-- Main Workspace Container -->
+    <main class="workspace-main-content">
+        <div class="workspace-center-wrap" style="display: flex; flex-direction: column; gap: 26px;">
 
-    <!-- 3. Main Centered Container (Max 1544px) -->
-    <main class="portfolio-container main-content-flow">
-        <!-- Hero Section -->
-        <section class="portfolio-hero">
-            <div class="hero-badge">
-                <span class="badge-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4384ED" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                        <polyline points="2 17 12 22 22 17"></polyline>
-                        <polyline points="2 12 12 17 22 12"></polyline>
+            <!-- System Alerts -->
+            {% if messages %}
+            <div class="workspace-alert-box" role="alert">
+                <div class="workspace-alert-text">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                </span>
-                <span class="badge-text">BUSINESS PORTFOLIO</span>
+                    <span>
+                        {% for message in messages %}
+                        {{ message }}
+                        {% endfor %}
+                    </span>
+                </div>
+                <button type="button" onclick="this.closest('.workspace-alert-box').remove();" style="background: transparent; border: none; font-size: 18px; color: #60a5fa; cursor: pointer;">&times;</button>
             </div>
+            {% endif %}
 
-            <h1 class="hero-heading">
-                <span class="heading-dealer">Dealer</span>
-                <span class="heading-management">Management</span>
-            </h1>
-
-            <p class="hero-subtitle">Select a business group to continue</p>
-        </section>
-
-        <!-- 4. Group Cards Grid (portfolio-group-grid) -->
-        <section class="portfolio-group-grid" aria-label="Available business groups">
-            {% for item in groups %}
-            <article class="portfolio-group-card theme-{{ item.theme }}" tabindex="0">
-                <!-- Soft corner shape in top-right -->
-                <span class="card-corner-shape" aria-hidden="true"></span>
-
-                <!-- Top row: 84x84px Icon badge on left, 3-dot options menu on right -->
-                <div class="card-top-row">
-                    <div class="card-icon-badge" aria-hidden="true">
-                        {% if item.theme == 'green' %}
-                        <!-- BD Foods: Two leaves with stem matching reference -->
-                        <svg width="42" height="42" viewBox="0 0 24 24" fill="none">
-                            <path d="M12 21v-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-                            <path d="M12 16c-3.2 0-6.8-1.8-6.8-5.8 4 0 6.2 3 6.8 5.8z" fill="currentColor"/>
-                            <path d="M12 16c-2-1-4-2.5-5.5-4.5" stroke="#C9F4E0" stroke-width="1.5" stroke-linecap="round"/>
-                            <path d="M12 13c0-5.8 3.5-9 8-9 0 5-3 9-8 9z" fill="currentColor"/>
-                            <path d="M12 13c2.5-2.2 4.5-4.8 7-7" stroke="#C9F4E0" stroke-width="1.5" stroke-linecap="round"/>
-                        </svg>
-                        {% elif item.theme == 'orange' %}
-                        <!-- Gold mark: 3-point crown icon with top circle matching reference -->
-                        <svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="12" cy="4.2" r="1.6"/>
-                            <path d="M4 9.5l3.5 8.5h9L20 9.5l-4 3.5L12 7l-4 6z"/>
-                        </svg>
-                        {% elif item.theme == 'blue' %}
-                        <!-- New Zealand Dairy: Milk bottle icon matching reference -->
-                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 2h6" stroke-width="2.5"/>
-                            <path d="M9.5 2v2.5L7.5 7.5v11A2.5 2.5 0 0 0 10 21h4a2.5 2.5 0 0 0 2.5-2.5v-11L14.5 4.5V2" stroke-width="2.5"/>
-                            <rect x="9.5" y="12" width="5" height="6" rx="1" fill="currentColor" opacity="0.3"/>
-                        </svg>
-                        {% else %}
-                        <!-- Default icon -->
-                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                        </svg>
-                        {% endif %}
+            <!-- 1. Greeting Hero Banner with 4 Metrics & 3D Warehouse Illustration -->
+            <section class="greeting-hero-banner" aria-label="Welcome greeting">
+                <div class="greeting-text-area">
+                    <div class="greeting-header-row">
+                        <div class="greeting-blue-bar"></div>
+                        <div>
+                            <h1 class="greeting-main-heading" id="dynamic-greeting-text"><span id="dynamic-greet-phrase">Good Evening</span>, <span>{% if request.user.is_authenticated %}{{ request.user.first_name|default:request.user.username|title }}{% else %}Administrator{% endif %}</span> &#x1F44B;</h1>
+                            <p class="greeting-desc-text">Welcome to Aafia Enterprise. Manage your dealers, products, memos and team online from any device.</p>
+                        </div>
                     </div>
 
-                    <!-- 3-dot Menu Icon on top right -->
-                    <div class="card-options-menu" title="Options" aria-label="Options">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="12" cy="5" r="2.2"></circle>
-                            <circle cx="12" cy="12" r="2.2"></circle>
-                            <circle cx="12" cy="19" r="2.2"></circle>
-                        </svg>
+                    <!-- 4 Summary Metric Pills -->
+                    <div class="greeting-metric-deck">
+                        <!-- Business Groups -->
+                        <div class="metric-pill-box purple">
+                            <span class="metric-icon-wrap" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                                </svg>
+                            </span>
+                            <div class="metric-data-stack">
+                                <span class="metric-value-num">{% if total_groups_count %}{{ total_groups_count }}{% else %}{{ groups|length }}{% endif %}</span>
+                                <span class="metric-label-txt">Business Groups</span>
+                            </div>
+                        </div>
+
+                        <!-- Total Shops -->
+                        <div class="metric-pill-box cyan">
+                            <span class="metric-icon-wrap" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 9l1-5h16l1 5"></path>
+                                    <path d="M4 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0"></path>
+                                    <path d="M4 9v11h16V9"></path>
+                                    <path d="M9 20v-7h6v7"></path>
+                                </svg>
+                            </span>
+                            <div class="metric-data-stack">
+                                <span class="metric-value-num">{{ universal_shops_count|default:0 }}</span>
+                                <span class="metric-label-txt">Total Shops</span>
+                            </div>
+                        </div>
+
+                        <!-- Total Products -->
+                        <div class="metric-pill-box green">
+                            <span class="metric-icon-wrap" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="12 2 22 7.5 22 17.5 12 23 2 17.5 2 7.5"></polygon>
+                                    <polyline points="2 7.5 12 13 22 7.5"></polyline>
+                                    <line x1="12" y1="13" x2="12" y2="23"></line>
+                                </svg>
+                            </span>
+                            <div class="metric-data-stack">
+                                <span class="metric-value-num">{{ total_products_count|default:188 }}</span>
+                                <span class="metric-label-txt">Total Products</span>
+                            </div>
+                        </div>
+
+                        <!-- Active Staff -->
+                        <div class="metric-pill-box orange">
+                            <span class="metric-icon-wrap" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="9" cy="7" r="4"></circle>
+                                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                </svg>
+                            </span>
+                            <div class="metric-data-stack">
+                                <span class="metric-value-num">{{ universal_employees_count|default:0 }}</span>
+                                <span class="metric-label-txt">Active Staff</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Middle Block: Code on top, Name below (Vertically stacked) -->
-                <div class="card-titles-block">
-                    <span class="card-code">{{ item.short_code }}</span>
-                    <h2 class="card-name">{{ item.group.name }}</h2>
-                </div>
+                <!-- 3D Warehouse Building & Delivery Truck Illustration -->
+                <div class="warehouse-art-wrap" aria-hidden="true">
+                    <svg width="270" height="135" viewBox="0 0 340 170" fill="none">
+                        <ellipse cx="170" cy="155" rx="160" ry="12" fill="rgba(37, 99, 235, 0.08)"></ellipse>
+                        <circle cx="35" cy="100" r="22" fill="#86efac"></circle>
+                        <circle cx="28" cy="108" r="16" fill="#4ade80"></circle>
+                        <circle cx="48" cy="105" r="14" fill="#22c55e"></circle>
+                        <rect x="36" y="118" width="5" height="24" fill="#78350f"></rect>
 
-                <!-- 4. Statistics Panels (portfolio-group-stats) -->
-                <div class="portfolio-group-stats">
-                    <div class="stat-panel">
-                        <div class="stat-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+                        <!-- Warehouse Building Body -->
+                        <path d="M90 60 L240 30 L320 65 L320 145 L170 145 L90 145 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"></path>
+                        <!-- Roof -->
+                        <path d="M85 60 L165 25 L315 25 L325 65 L240 30 Z" fill="#2563eb" opacity="0.9"></path>
+                        <path d="M85 60 L165 25 L240 30 L90 60 Z" fill="#1d4ed8"></path>
+                        <!-- Signboard -->
+                        <rect x="195" y="48" width="95" height="24" rx="4" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.5"></rect>
+                        <text x="242" y="64" font-size="9" font-weight="800" fill="#1e3a8a" text-anchor="middle" letter-spacing="0.5">AAFIA ENTERPRISE</text>
+                        <polygon points="204,56 210,52 216,56 216,62 210,65 204,62" fill="#2563eb"></polygon>
+
+                        <!-- Shutter Door -->
+                        <rect x="235" y="85" width="55" height="55" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"></rect>
+                        <line x1="235" y1="96" x2="290" y2="96" stroke="#cbd5e1" stroke-width="1.5"></line>
+                        <line x1="235" y1="108" x2="290" y2="108" stroke="#cbd5e1" stroke-width="1.5"></line>
+                        <line x1="235" y1="120" x2="290" y2="120" stroke="#cbd5e1" stroke-width="1.5"></line>
+                        <line x1="235" y1="132" x2="290" y2="132" stroke="#cbd5e1" stroke-width="1.5"></line>
+
+                        <!-- Delivery Truck -->
+                        <rect x="35" y="105" width="46" height="36" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"></rect>
+                        <path d="M81 115 L98 115 L108 126 L108 141 L81 141 Z" fill="#2563eb"></path>
+                        <polygon points="85,118 95,118 102,126 85,126" fill="#bfdbfe"></polygon>
+                        <circle cx="50" cy="144" r="9" fill="#1e293b"></circle>
+                        <circle cx="50" cy="144" r="4" fill="#cbd5e1"></circle>
+                        <circle cx="95" cy="144" r="9" fill="#1e293b"></circle>
+                        <circle cx="95" cy="144" r="4" fill="#cbd5e1"></circle>
+
+                        <!-- Cargo Packages -->
+                        <rect x="295" y="120" width="16" height="14" fill="#fed7aa" stroke="#f97316" stroke-width="1"></rect>
+                        <rect x="312" y="122" width="15" height="12" fill="#fed7aa" stroke="#f97316" stroke-width="1"></rect>
+                        <rect x="303" y="107" width="15" height="13" fill="#ffedd5" stroke="#ea580c" stroke-width="1"></rect>
+                        <rect x="145" y="125" width="16" height="14" fill="#fed7aa" stroke="#f97316" stroke-width="1"></rect>
+                    </svg>
+                </div>
+            </section>
+
+            <!-- 2. Choose a Business Group Section -->
+            <section aria-labelledby="choose-business-group-h2">
+                <div class="section-headline-bar">
+                    <div class="section-headline-left">
+                        <svg class="section-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                            <polyline points="2 17 12 22 22 17"></polyline>
+                            <polyline points="2 12 12 17 22 12"></polyline>
+                        </svg>
+                        <div class="section-headline-titles">
+                            <h2 class="section-primary-heading" id="choose-business-group-h2">Choose a Business Group</h2>
+                            <p class="section-secondary-sub">
+                                Continue where you left off. Each group manages its dedicated products, stock receipts and sales.
+                                <span class="sr-only">Select a business group to continue</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- View Switcher (Grid / List) -->
+                    <div class="grid-list-toggle" role="group" aria-label="View toggle">
+                        <button type="button" class="toggle-view-button active" id="btn-view-grid" title="Grid View">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="3" width="7" height="7"></rect>
+                                <rect x="14" y="14" width="7" height="7"></rect>
+                                <rect x="3" y="14" width="7" height="7"></rect>
                             </svg>
-                        </div>
-                        <div class="stat-info">
-                            <span class="stat-count">{{ item.dealers_count }}</span>
-                            <span class="stat-text">Dealers</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-panel">
-                        <div class="stat-icon" aria-hidden="true">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.2l6.5 3.6-2.5 1.4-6.5-3.6 2.5-1.4zM5.5 8.6l6.5 3.6v7.3l-6.5-3.6V8.6zm13 7.3l-5.5 3.1v-7.3l5.5-3.1v7.3z"/>
-                            </svg>
-                        </div>
-                        <div class="stat-info">
-                            <span class="stat-count">{{ item.products_count }}</span>
-                            <span class="stat-text">Products</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 5. Group Action Button (portfolio-group-action) -->
-                <div class="portfolio-group-action">
-                    <form method="post" action="{% url 'group-open' item.group.id %}" class="action-form">
-                        {% csrf_token %}
-                        <button type="submit" class="open-group-btn" aria-label="Open {{ item.group.name }} portfolio">
-                            <span class="btn-text">Open Group</span>
-                            <span class="btn-arrow" aria-hidden="true">&rarr;</span>
                         </button>
-                    </form>
-                </div>
-            </article>
-            {% endfor %}
-        </section>
-
-        <!-- 6. Bottom Create New Group Panel (portfolio-create-bar) -->
-        <section class="portfolio-create-bar" aria-labelledby="create-bar-title">
-            <div class="create-bar-left">
-                <div class="plus-box-outer" aria-hidden="true">
-                    <div class="plus-box-inner">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="5" x2="12" y2="19"></line>
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                        </svg>
+                        <button type="button" class="toggle-view-button" id="btn-view-list" title="List View">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="8" y1="6" x2="21" y2="6"></line>
+                                <line x1="8" y1="12" x2="21" y2="12"></line>
+                                <line x1="8" y1="18" x2="21" y2="18"></line>
+                                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                            </svg>
+                        </button>
                     </div>
                 </div>
-                <div class="create-bar-text">
-                    <h2 class="create-bar-title" id="create-bar-title">Create New Group</h2>
-                    <p class="create-bar-desc">Add another business group to your dealer management system</p>
+
+                <!-- 3-Columns Grid of Groups -->
+                <div class="business-groups-deck" id="business-groups-wrapper">
+                    {% for item in groups %}
+                    <article class="business-card-item theme-{{ item.theme }}" data-group-title="{{ item.group.name|lower }}">
+                        <div>
+                            <!-- Header: Monogram + Names + 3-dots Menu -->
+                            <div class="card-header-segment">
+                                <div class="monogram-badge-box badge-{{ item.theme }}">
+                                    {{ item.initials }}
+                                </div>
+                                <div class="group-naming-stack">
+                                    <h3 class="group-main-name">{{ item.group.name }}</h3>
+                                    <p class="group-category-desc">{{ item.category_desc }}</p>
+                                </div>
+
+                                <!-- 3-dots Menu -->
+                                <div class="card-menu-anchor" tabindex="0">
+                                    <button type="button" class="card-menu-trigger-btn" aria-label="Options for {{ item.group.name }}" title="Options">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                            <circle cx="12" cy="5" r="2.2"></circle>
+                                            <circle cx="12" cy="12" r="2.2"></circle>
+                                            <circle cx="12" cy="19" r="2.2"></circle>
+                                        </svg>
+                                    </button>
+                                    <div class="card-menu-popup">
+                                        <span class="menu-popup-code">Code: {{ item.short_code }}</span>
+                                        {% if item.shops_count == 0 and item.products_count == 0 %}
+                                        <form method="post" action="{% url 'group-delete' item.group.id %}" onsubmit="return confirm('Permanently delete {{ item.group.name }}? This cannot be undone.');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="menu-popup-delete-btn">Delete Group</button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Dedicated Products Count -->
+                            <div class="card-stats-row">
+                                <div class="stat-badge-item">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <polygon points="12 2 22 7.5 22 17.5 12 23 2 17.5 2 7.5"></polygon>
+                                        <polyline points="2 7.5 12 13 22 7.5"></polyline>
+                                        <line x1="12" y1="13" x2="12" y2="23"></line>
+                                    </svg>
+                                    <span>
+                                        <span class="stat-num">{{ item.products_count|default:0 }}</span>
+                                        <span class="stat-name">Products</span>
+                                    </span>
+                                </div>
+                                <div class="stat-badge-item" style="color: var(--text-muted); font-size: 13px;">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                    <span class="stat-name">Dedicated Catalog</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Open Workspace Button -->
+                        <form method="post" action="{% url 'group-open' item.group.id %}" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" class="open-workspace-submit-btn" aria-label="Open Group &mdash; {{ item.group.name }}">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                    <polyline points="15 3 21 3 21 9"></polyline>
+                                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                                </svg>
+                                <span>Open Workspace</span>
+                                <span class="sr-only">Open Group</span>
+                                <span class="arrow-motion">&rarr;</span>
+                            </button>
+                        </form>
+                    </article>
+                    {% endfor %}
                 </div>
-            </div>
-            <div class="create-bar-right">
-                <a class="create-group-btn" href="{% url 'group-create' %}">
-                    <span>Create Group</span>
-                    <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+            </section>
+
+            <!-- 3. Universal Enterprise Modules Section -->
+            <section aria-labelledby="universal-modules-h2">
+                <div class="section-headline-bar">
+                    <div class="section-headline-left">
+                        <svg class="section-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <div class="section-headline-titles">
+                            <h2 class="section-primary-heading" id="universal-modules-h2">Universal Enterprise Modules</h2>
+                            <p class="section-secondary-sub">Independently usable modules across all business groups.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3 Modules Cards -->
+                <div class="universal-modules-deck">
+                    <!-- Credit Management -->
+                    <article class="universal-card-box">
+                        <div>
+                            <div class="module-card-header">
+                                <div class="module-icon-container credit" aria-hidden="true">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                                        <line x1="2" y1="10" x2="22" y2="10"></line>
+                                    </svg>
+                                </div>
+                                <span class="module-count-pill">{{ universal_shops_count|default:0 }} Shops</span>
+                            </div>
+                            <h3 class="module-name-title">Credit Management</h3>
+                            <p class="module-explanation-p">Track shop credit ledgers, collections, due balances and customer statements.</p>
+                        </div>
+                        <a class="module-action-link" href="{% url 'dealer-list' %}">
+                            <span>Open Credit Management</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </article>
+
+                    <!-- Memo Generator -->
+                    <article class="universal-card-box">
+                        <div>
+                            <div class="module-card-header">
+                                <div class="module-icon-container memo" aria-hidden="true">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    </svg>
+                                </div>
+                                <span class="module-count-pill">{{ universal_memos_count|default:0 }} Memos</span>
+                            </div>
+                            <h3 class="module-name-title">Memo Generator</h3>
+                            <p class="module-explanation-p">Create, print and export billing memos for shops and products.</p>
+                        </div>
+                        <a class="module-action-link" href="{% url 'memo-generator' %}">
+                            <span>Open Memo Generator</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </article>
+
+                    <!-- Salary Management -->
+                    <article class="universal-card-box">
+                        <div>
+                            <div class="module-card-header">
+                                <div class="module-icon-container salary" aria-hidden="true">
+                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                        <circle cx="9" cy="7" r="4"></circle>
+                                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                    </svg>
+                                </div>
+                                <span class="module-count-pill">{{ universal_employees_count|default:0 }} Active Staff</span>
+                            </div>
+                            <h3 class="module-name-title">Salary Management</h3>
+                            <p class="module-explanation-p">Manage all staff profiles, attendance, payroll sheets, advances and documents.</p>
+                        </div>
+                        <a class="module-action-link" href="{% url 'payroll:dashboard' %}">
+                            <span>Open Salary Management</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </article>
+                </div>
+            </section>
+
+            <!-- 4. Create New Group Banner (Bottom) -->
+            <section class="create-group-card-banner" aria-labelledby="create-new-group-h2">
+                <div class="banner-left-unit">
+                    <div class="banner-cube-badge" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 22 7.5 22 17.5 12 23 2 17.5 2 7.5"></polygon>
+                            <polyline points="2 7.5 12 13 22 7.5"></polyline>
+                            <line x1="12" y1="13" x2="12" y2="23"></line>
+                        </svg>
+                    </div>
+                    <div class="banner-text-unit">
+                        <h2 class="banner-h2-title" id="create-new-group-h2">Create New Group</h2>
+                        <p class="banner-p-sub">Add another business group to your management system.</p>
+                    </div>
+                </div>
+                <a class="add-group-button-link" href="{% url 'group-create' %}">
+                    <span>+ Add Business Group</span>
                 </a>
-            </div>
-        </section>
+            </section>
+
+        </div>
     </main>
 
-    <!-- 7. Footer (portfolio-footer) -->
-    <footer class="portfolio-footer">
-        AAFIA ENTERPRISE &bull; Dealer Management System
-    </footer>
+    <!-- Client-side Interactivity Script -->
+    <script>
+    (() => {
+        // Dynamic greeting according to local time
+        const phraseEl = document.getElementById('dynamic-greet-phrase');
+        if (phraseEl) {
+            const hr = new Date().getHours();
+            let greet = "Good Evening";
+            if (hr < 12) greet = "Good Morning";
+            else if (hr < 17) greet = "Good Afternoon";
+            phraseEl.textContent = greet;
+        }
+
+        // Grid vs List View Toggle
+        const gridBtn = document.getElementById('btn-view-grid');
+        const listBtn = document.getElementById('btn-view-list');
+        const groupsWrapper = document.getElementById('business-groups-wrapper');
+        if (gridBtn && listBtn && groupsWrapper) {
+            gridBtn.addEventListener('click', () => {
+                gridBtn.classList.add('active');
+                listBtn.classList.remove('active');
+                groupsWrapper.style.gridTemplateColumns = 'repeat(3, 1fr)';
+            });
+            listBtn.addEventListener('click', () => {
+                listBtn.classList.add('active');
+                gridBtn.classList.remove('active');
+                groupsWrapper.style.gridTemplateColumns = '1fr';
+            });
+        }
+    })();
+    </script>
+    <script src="{% static 'js/user_dropdown.js' %}"></script>
 </body>
 </html>

@@ -1,3 +1,7 @@
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.views.decorators.http import require_POST
 from calendar import month_name
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -6,18 +10,29 @@ import hashlib
 import logging
 
 from django.db import IntegrityError
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db import transaction as db_transaction
 from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.html import escape
+
+
+
+def _verify_sales_ownership(request, obj):
+    user = getattr(request, 'user', None)
+    if not user or not user.is_authenticated or user.is_superuser:
+        return
+    obj_group = getattr(obj, 'group', None)
+    if obj_group and obj_group.owner_id and obj_group.owner_id != user.id:
+        raise Http404('Sales record does not belong to your business account.')
 
 from dealers.context import get_current_group
 from dealers.models import Dealer, Route
-from godown_stock.services import stock_balances, stock_display
+from godown_stock.services import _display_number, stock_balances, stock_display
 from inventory.models import Damage, StockTransaction
-from products.models import Product
+from products.models import Category, Product, product_sort_key, sort_products_canonical
 
 from .models import CURRENCY_DENOMINATIONS, CurrencyCount
 
@@ -75,7 +90,10 @@ def _stock_warnings(requirements):
         if quantity < 0:
             raise ValueError("Daily Sales quantity cannot be negative.")
         products_by_id[product.pk] = product
-        requested_pieces[product.pk] = requested_pieces.get(product.pk, Decimal("0")) + quantity
+        is_ctn = getattr(product, "is_ctn_unit", False)
+        ctn_size = Decimal(product.ctn_size or 1)
+        pieces = quantity * (ctn_size if is_ctn else Decimal("1"))
+        requested_pieces[product.pk] = requested_pieces.get(product.pk, Decimal("0")) + pieces
 
     balances = stock_balances(list(products_by_id.values()))
     warnings = []
@@ -87,8 +105,18 @@ def _stock_warnings(requirements):
         product = products_by_id[product_id]
         available = balances.get(product_id, Decimal("0"))
         if requested > available:
+            is_ctn = getattr(product, "is_ctn_unit", False)
+            ctn_size = Decimal(product.ctn_size or 1)
+            if is_ctn:
+                ordered_disp = _display_number(requested / ctn_size)
+                avail_disp = _display_number(available / ctn_size)
+                unit_label = "CTN"
+            else:
+                ordered_disp = _display_number(requested)
+                avail_disp = _display_number(available)
+                unit_label = "PCS"
             warnings.append(
-                f"{product.name} - Ordered {requested} {product.unit}, Available {available} {product.unit}."
+                f"{product.name} - Ordered {ordered_disp} {unit_label}, Available {avail_disp} {unit_label}."
             )
     return warnings
 
@@ -115,17 +143,36 @@ def _validate_edit_stock_requirements(transaction, items, confirm_short_stock):
             raise ValueError("Enter a valid Daily Sales quantity.") from exc
         if quantity < 0:
             raise ValueError("Daily Sales quantity cannot be negative.")
-        products[item.product_id] = item.product
-        requested[item.product_id] = requested.get(item.product_id, Decimal("0")) + quantity
-        existing[item.product_id] = existing.get(item.product_id, Decimal("0")) + quantity
+        product = item.product
+        products[item.product_id] = product
+        is_ctn = getattr(product, "is_ctn_unit", False)
+        ctn_size = Decimal(item.ctn_size_snapshot or getattr(product, "ctn_size", 1) or 1)
+        pieces = quantity * (ctn_size if is_ctn else Decimal("1"))
+        free_pieces = Decimal(str(getattr(item, "free_product_quantity", 0) or 0))
+        total_pieces = pieces + free_pieces
+        requested[item.product_id] = requested.get(item.product_id, Decimal("0")) + total_pieces
+        existing[item.product_id] = existing.get(item.product_id, Decimal("0")) + total_pieces
     balances = stock_balances(list(products.values()))
     warnings = []
-    for product_id, quantity in requested.items():
+    for product_id, req_pieces in requested.items():
+        if req_pieces == 0:
+            continue
         available = balances.get(product_id, Decimal("0"))
         if transaction.status == SalesTransaction.Status.FINALIZED:
             available += existing.get(product_id, Decimal("0"))
-        if quantity > available:
-            warnings.append(f"{products[product_id].name} - Ordered {quantity} {products[product_id].unit}, Available {available} {products[product_id].unit}.")
+        if req_pieces > available:
+            product = products[product_id]
+            is_ctn = getattr(product, "is_ctn_unit", False)
+            ctn_size = Decimal(product.ctn_size or 1)
+            if is_ctn:
+                ordered_disp = _display_number(req_pieces / ctn_size)
+                avail_disp = _display_number(available / ctn_size)
+                unit_label = "CTN"
+            else:
+                ordered_disp = _display_number(req_pieces)
+                avail_disp = _display_number(available)
+                unit_label = "PCS"
+            warnings.append(f"{product.name} - Ordered {ordered_disp} {unit_label}, Available {avail_disp} {unit_label}.")
     if warnings and confirm_short_stock != "1":
         raise StockShortageWarning(warnings)
 
@@ -133,20 +180,66 @@ def _validate_edit_stock_requirements(transaction, items, confirm_short_stock):
 def _apply_edit_form_data(transaction, form_data):
     transaction.notes = form_data.get("notes", transaction.notes)
     reconciliation = getattr(transaction, "reconciliation", None)
-    if reconciliation:
-        for field in ("cash", "expenses", "credit", "discount", "others"):
-            value = form_data.get(field if field != "discount" else "discount", None)
-            if value is not None:
-                setattr(reconciliation, field, Decimal(value or 0))
-    for item in transaction.items.all():
-        for field in ("order_quantity", "return_quantity", "foc_quantity", "free_product_quantity", "damage_quantity", "discount"):
-            value = form_data.get(f"{field}_{item.pk}")
-            if value is not None:
-                setattr(item, field, Decimal(value or 0))
-        for field, form_field in (("dealer_price_snapshot", "dealer_price"), ("trade_price_snapshot", "trade_price"), ("foc_snapshot", "foc_price"), ("sale_price_snapshot", "sale_price")):
-            value = form_data.get(f"{form_field}_{item.pk}")
-            if value is not None:
-                setattr(item, field, Decimal(value or 0))
+    if reconciliation is None:
+        reconciliation = PaymentReconciliation(transaction=transaction)
+        transaction.reconciliation = reconciliation
+    for field in ("cash", "expenses", "credit", "discount", "others"):
+        val = form_data.get(field)
+        if field == "discount" and val is None:
+            val = form_data.get("payment_discount")
+        if val is not None:
+            try:
+                setattr(reconciliation, field, Decimal(str(val or 0)))
+            except (InvalidOperation, TypeError, ValueError):
+                pass
+
+    # Check if form_data contains list inputs from pending sheet
+    if "item_id" in form_data or "product_id" in form_data:
+        item_ids = form_data.getlist("item_id")
+        prod_ids = form_data.getlist("product_id")
+        order_qtys = form_data.getlist("order_quantity")
+        return_qtys = form_data.getlist("return_quantity")
+        foc_qtys = form_data.getlist("foc_quantity")
+        free_qtys = form_data.getlist("free_product_quantity")
+        damage_qtys = form_data.getlist("damage_quantity")
+        line_discs = form_data.getlist("line_discount")
+
+        items_by_id = {str(item.pk): item for item in transaction.items.all()}
+        items_by_prod = {str(item.product_id): item for item in transaction.items.all()}
+
+        for idx, p_id in enumerate(prod_ids):
+            i_id = item_ids[idx] if idx < len(item_ids) else ""
+            item = items_by_id.get(str(i_id)) if i_id else items_by_prod.get(str(p_id))
+            if item:
+                def get_dec(lst):
+                    raw = lst[idx] if idx < len(lst) else "0"
+                    try:
+                        return Decimal(str(raw or 0))
+                    except (InvalidOperation, TypeError, ValueError):
+                        return Decimal("0")
+
+                item.order_quantity = get_dec(order_qtys)
+                item.return_quantity = get_dec(return_qtys)
+                item.foc_quantity = get_dec(foc_qtys)
+                item.free_product_quantity = get_dec(free_qtys)
+                item.damage_quantity = get_dec(damage_qtys)
+                item.discount = get_dec(line_discs)
+    else:
+        for item in transaction.items.all():
+            for field in ("order_quantity", "return_quantity", "foc_quantity", "free_product_quantity", "damage_quantity", "discount"):
+                value = form_data.get(f"{field}_{item.pk}")
+                if value is not None:
+                    try:
+                        setattr(item, field, Decimal(str(value or 0)))
+                    except (InvalidOperation, TypeError, ValueError):
+                        pass
+            for field, form_field in (("dealer_price_snapshot", "dealer_price"), ("trade_price_snapshot", "trade_price"), ("foc_snapshot", "foc_price"), ("sale_price_snapshot", "sale_price")):
+                value = form_data.get(f"{form_field}_{item.pk}")
+                if value is not None:
+                    try:
+                        setattr(item, field, Decimal(str(value or 0)))
+                    except (InvalidOperation, TypeError, ValueError):
+                        pass
 
 
 def _nonnegative_decimal(value, label):
@@ -160,14 +253,14 @@ def _nonnegative_decimal(value, label):
 
 
 def _pending_product_groups(group):
-    products = list(
-        Product.objects.filter(group=group, active=True)
-        .select_related("category")
-        .order_by("category__name", "name")
+    products = sort_products_canonical(
+        Product.objects.filter(group=group, active=True).select_related("category"),
+        group=group,
     )
+    categories = Category.objects.filter(group=group, active=True).order_by("name", "id")
     return [
         (category.name, [product for product in products if product.category_id == category.id])
-        for category in group.categories.filter(active=True)
+        for category in categories
     ]
 
 
@@ -181,6 +274,9 @@ def _set_item_product_snapshot(item, product):
     item.trade_price_snapshot = product.trade_price
     item.sale_price_snapshot = product.effective_sale_price
     item.foc_snapshot = product.foc
+    item.unit_snapshot = product.unit_display
+    item.is_dairy_snapshot = getattr(product, "is_dairy", False)
+    item.profit_percentage_snapshot = getattr(product, "profit_percentage", Decimal("0"))
 
 
 def _save_pending_item_rows(transaction, group, form_data):
@@ -263,6 +359,11 @@ def _save_pending_item_rows(transaction, group, form_data):
         item = row["item"] or SalesItem(transaction=transaction)
         if row["item"] is None or item.product_id != row["product"].pk:
             _set_item_product_snapshot(item, row["product"])
+        else:
+            if not item.profit_percentage_snapshot or item.profit_percentage_snapshot == 0:
+                item.profit_percentage_snapshot = getattr(row["product"], "profit_percentage", Decimal("0"))
+            if not item.is_dairy_snapshot:
+                item.is_dairy_snapshot = getattr(row["product"], "is_dairy", False)
         for field in (
             "order_quantity",
             "return_quantity",
@@ -300,6 +401,7 @@ def _record_finalized_inventory_effects(transaction, items):
             damage = Damage.objects.create(
                 date=transaction.date,
                 product=item.product,
+                unit_snapshot=item.unit_snapshot or getattr(item.product, "unit_display", "PCS"),
                 quantity=item.damage_quantity,
                 related_transaction=transaction,
                 reason="Recorded on finalized daily sales invoice",
@@ -309,14 +411,14 @@ def _record_finalized_inventory_effects(transaction, items):
         StockTransaction.record_return_item(item)
 
 
+@login_required
 def sales_entry(request):
     group = get_current_group(request)
-    routes = list(Route.objects.filter(group=group, active=True))
-    weekday_order = {weekday: index for index, weekday in enumerate(Route.WEEKDAY_ORDER)}
-    routes.sort(key=lambda route: (weekday_order.get(route.weekday, len(weekday_order)), route.route_name.lower()))
-    all_products = list(Product.objects.filter(group=group, active=True))
-    category_order = {category_id: index for index, category_id in enumerate(group.categories.values_list("id", flat=True))}
-    all_products.sort(key=lambda product: (category_order.get(product.category_id, len(category_order)), product.name.lower()))
+    routes = list(Route.objects.filter(group=group, active=True).order_by("route_name", "id"))
+    all_products = sort_products_canonical(
+        Product.objects.filter(group=group, active=True).select_related("category"),
+        group=group,
+    )
     balances = stock_balances(all_products)
     # Pending invoices are deliberately not reservations. Keep every active
     # Product Setup item selectable; validation happens only when the user
@@ -325,24 +427,27 @@ def sales_entry(request):
     for product in all_products:
         available = balances.get(product.pk, Decimal("0"))
         product.available_stock_pieces = available
+        if product.is_ctn_unit and product.ctn_size:
+            ctn_val = available / Decimal(product.ctn_size)
+            product.available_stock_entry = _display_number(ctn_val)
+        else:
+            product.available_stock_entry = _display_number(available)
         product.available_stock_display = stock_display(available, product.ctn_size, product.unit)
-    product_groups = [(category.name, [product for product in products if product.category_id == category.id]) for category in group.categories.filter(active=True)]
+    categories = Category.objects.filter(group=group, active=True).order_by("name", "id")
+    product_groups = [
+        (category.name, [product for product in products if product.category_id == category.id])
+        for category in categories
+    ]
     selected_date = request.POST.get("date") if request.method == "POST" else request.GET.get("date")
     try:
-        selected_date = date.fromisoformat(selected_date) if selected_date else date.today()
+        selected_date = date.fromisoformat(selected_date) if selected_date else timezone.localdate()
     except ValueError:
-        selected_date = date.today()
-    selected_day = selected_date.strftime("%A")
-    weekday_by_date_index = (Route.MONDAY, Route.TUESDAY, Route.WEDNESDAY, Route.THURSDAY, None, Route.SATURDAY, Route.SUNDAY)
-    expected_weekday = weekday_by_date_index[selected_date.weekday()]
-    default_route_name = Route.DEFAULT_ROUTE_BY_WEEKDAY.get(expected_weekday)
-    for route in routes:
-        route.is_default_route = route.route_name.casefold() == (Route.DEFAULT_ROUTE_BY_WEEKDAY.get(route.weekday) or "").casefold()
-    default_route = next(
-        (route for route in routes if route.route_name.casefold() == (default_route_name or "").casefold()),
-        None,
-    )
-    route_suggestions = [(route.weekday, route.route_name) for route in routes if route.is_default_route]
+        selected_date = timezone.localdate()
+    WEEKDAYS = ("Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+    weekday_choices = [(d, d) for d in WEEKDAYS]
+    selected_day = request.POST.get("route_day", "").strip() if request.method == "POST" else (request.GET.get("route_day", "").strip() or selected_date.strftime("%A"))
+    if selected_day not in WEEKDAYS:
+        selected_day = selected_date.strftime("%A")
     error = None
     stock_warnings = []
     stock_confirmation_signature = ""
@@ -383,7 +488,7 @@ def sales_entry(request):
                 route_name = request.POST.get("route_name", "").strip()
                 route = Route.objects.filter(group=group, route_name__iexact=route_name, active=True).first()
                 dealer_id = request.POST.get("dealer") or None
-                dealer = Dealer.objects.filter(pk=dealer_id, group=group).first() if dealer_id else None
+                dealer = Dealer.objects.filter(Q(group=group) | Q(is_all_groups=True), pk=dealer_id).first() if dealer_id else None
                 if not route_name and not request.POST.get("dealer"):
                     raise ValueError("Select or enter a route.")
                 if dealer_id and dealer is None:
@@ -397,7 +502,7 @@ def sales_entry(request):
                     route = Route(
                         group=group,
                         route_name=route_name,
-                        weekday=expected_weekday or Route.SATURDAY,
+                        weekday=selected_day if selected_day in dict(Route.WEEKDAY_CHOICES) else Route.SATURDAY,
                     )
                     route.full_clean()
                     route.save()
@@ -410,7 +515,7 @@ def sales_entry(request):
                             sale = SalesTransaction.objects.create(
                                 group=group,
                                 route=route,
-                                route_day=route.weekday if route else "",
+                                route_day=selected_day or (route.weekday if route else ""),
                                 status=SalesTransaction.Status.PENDING if save_action == "pending" else SalesTransaction.Status.FINALIZED,
                                 dealer=dealer,
                                 date=transaction_date,
@@ -426,6 +531,9 @@ def sales_entry(request):
                     item = SalesItem.objects.create(
                         transaction=sale,
                         product=product,
+                        unit_snapshot=product.unit_display if product else "PCS",
+                        is_dairy_snapshot=getattr(product, "is_dairy", False) if product else False,
+                        profit_percentage_snapshot=getattr(product, "profit_percentage", Decimal("0")) if product else Decimal("0"),
                         order_quantity=row_value(order_quantities, index) or 0,
                         return_quantity=row_value(return_quantities, index) or 0,
                         foc_quantity=row_value(foc_quantities, index) or 0,
@@ -436,17 +544,17 @@ def sales_entry(request):
                     items.append(item)
 
                 currency_count = update_currency_count_from_request(request, CurrencyCount(transaction=sale))
+                payment_discount_val = request.POST.get("payment_discount") or request.POST.get("discount") or 0
+                raw_cash = Decimal(str(request.POST.get("cash") or 0))
+                effective_cash = currency_count.total_cash if (request.POST.get("currency_count_active") == "1" and currency_count.total_cash > 0) else (raw_cash or currency_count.total_cash)
                 PaymentReconciliation.objects.create(
                     transaction=sale,
-                    cash=request.POST.get("cash") or 0,
+                    cash=effective_cash,
                     expenses=request.POST.get("expenses") or 0,
                     credit=request.POST.get("credit") or 0,
-                    discount=request.POST.get("payment_discount") or 0,
+                    discount=payment_discount_val,
                     others=request.POST.get("others") or 0,
                 )
-                reconciliation = PaymentReconciliation.objects.get(transaction=sale)
-                reconciliation.cash = currency_count.total_cash
-                reconciliation.save()
                 if save_action == "finalize":
                     _record_finalized_inventory_effects(sale, items)
                 if save_action == "pending":
@@ -485,20 +593,41 @@ def sales_entry(request):
     # Keep the route-day choices explicit in the form context. The template
     # renders this list directly, so relying on a broad locals() context makes
     # an empty dropdown too easy to reintroduce during future view changes.
+    route_name_value = request.POST.get("route_name", "").strip() if request.method == "POST" else request.GET.get("route_name", "").strip()
+    if route_name_value:
+        existing_names = {r.route_name.lower() for r in routes}
+        if route_name_value.lower() not in existing_names:
+            extra_route = Route.objects.filter(group=group, route_name__iexact=route_name_value).first()
+            if extra_route:
+                routes.append(extra_route)
+
+    day_invoices_qs = (
+        SalesTransaction.objects.filter(group=group, date=selected_date)
+        .select_related("route", "dealer", "reconciliation")
+        .prefetch_related("items", "damages")
+        .order_by("-updated_at", "-created_at")
+    )
+    existing_invoices = list(day_invoices_qs)
+    pending_invoices = [inv for inv in existing_invoices if inv.status == SalesTransaction.Status.PENDING]
+    finalized_invoices = [inv for inv in existing_invoices if inv.status == SalesTransaction.Status.FINALIZED]
+
     context = {
         "routes": routes,
-        "dealers": Dealer.objects.filter(group=group, active=True).select_related("route").order_by("name"),
+        "dealers": Dealer.objects.filter(Q(group=group) | Q(is_all_groups=True), active=True).select_related("route").order_by("name"),
         "selected_dealer_id": request.POST.get("dealer", "") if request.method == "POST" else request.GET.get("dealer", ""),
         "products": products,
         "product_groups": product_groups,
         "today": selected_date,
         "selected_day": selected_day,
+        "weekday_choices": weekday_choices,
         "preview_invoice_number": SalesTransaction.next_invoice_number(selected_date),
-        "route_name_value": request.POST.get("route_name", "").strip() if request.method == "POST" else (default_route.route_name if default_route else ""),
-        "default_route": default_route,
-        "route_suggestions": route_suggestions,
-        "weekdays": Route.WEEKDAY_CHOICES,
-        "pending_count": SalesTransaction.objects.filter(group=group, status=SalesTransaction.Status.PENDING, date=selected_date).count(),
+        "route_name_value": route_name_value,
+        "weekdays": WEEKDAYS,
+        "existing_invoices": existing_invoices,
+        "pending_invoices": pending_invoices,
+        "finalized_invoices": finalized_invoices,
+        "pending_count": len(pending_invoices),
+        "finalized_count": len(finalized_invoices),
         "error": error,
         "stock_warnings": stock_warnings,
         "stock_confirmation_signature": stock_confirmation_signature,
@@ -512,15 +641,22 @@ def sales_entry(request):
     return render(request, "sales/entry.html", context)
 
 
+@login_required
 def pending_sales(request):
     group = get_current_group(request)
     try:
         selected_date = date.fromisoformat(request.GET.get("date", ""))
     except ValueError:
-        selected_date = date.today()
+        selected_date = timezone.localdate()
     pending_transactions = (
         SalesTransaction.objects.filter(group=group, status=SalesTransaction.Status.PENDING, date=selected_date)
-        .select_related("route", "dealer")
+        .select_related("route", "dealer", "reconciliation")
+        .annotate(item_count=Count("items"))
+        .order_by("-updated_at", "-created_at")
+    )
+    finalized_transactions = (
+        SalesTransaction.objects.filter(group=group, status=SalesTransaction.Status.FINALIZED, date=selected_date)
+        .select_related("route", "dealer", "reconciliation")
         .annotate(item_count=Count("items"))
         .order_by("-updated_at", "-created_at")
     )
@@ -529,17 +665,80 @@ def pending_sales(request):
         "sales/pending_list.html",
         {
             "pending_transactions": pending_transactions,
+            "finalized_transactions": finalized_transactions,
+            "finalized_count": finalized_transactions.count(),
             "selected_date": selected_date,
         },
     )
 
 
+@login_required
+@require_POST
+def delete_pending_sale(request, pk):
+    group = get_current_group(request)
+    sale = get_object_or_404(
+        SalesTransaction.objects.filter(group=group, status=SalesTransaction.Status.PENDING),
+        pk=pk,
+    )
+    invoice_number = sale.invoice_number
+    target_date = sale.date.isoformat()
+    try:
+        with db_transaction.atomic():
+            sale.delete()
+        messages.success(request, f"Pending sales sheet '{invoice_number}' deleted successfully.")
+    except Exception as exc:
+        logger.exception("Failed to delete pending sale")
+        messages.error(request, f"Failed to delete pending sheet: {exc}")
+    return redirect(f"{reverse('pending-sales')}?date={target_date}")
+
+
+@login_required
 def invoice_preview(request):
+    group = get_current_group(request)
     try:
         selected_date = date.fromisoformat(request.GET.get("date", ""))
     except ValueError:
-        selected_date = date.today()
-    return JsonResponse({"invoice_number": SalesTransaction.next_invoice_number(selected_date)})
+        selected_date = timezone.localdate()
+
+    invoices = (
+        SalesTransaction.objects.filter(group=group, date=selected_date)
+        .select_related("route", "dealer", "reconciliation")
+        .order_by("-updated_at", "-created_at")
+    )
+    invoice_list = []
+    pending_count = 0
+    finalized_count = 0
+    for inv in invoices:
+        if inv.status == SalesTransaction.Status.PENDING:
+            pending_count += 1
+        else:
+            finalized_count += 1
+        recon = getattr(inv, "reconciliation", None)
+        shortage = getattr(recon, "shortage", Decimal("0")) if recon else Decimal("0")
+        invoice_list.append({
+            "id": inv.id,
+            "invoice_number": inv.invoice_number,
+            "route": inv.route_display,
+            "route_day": inv.day_name,
+            "status": inv.status,
+            "status_display": inv.get_status_display(),
+            "net_sale": f"{inv.net_sale:.2f}",
+            "total_profit": f"{inv.total_profit:.2f}",
+            "shortage": f"{shortage:.2f}",
+            "detail_url": reverse("sales-invoice-detail", args=[inv.id]),
+            "edit_url": reverse("sales-edit", args=[inv.id]),
+            "pdf_url": reverse("sales-invoice-pdf", args=[inv.id]),
+        })
+
+    return JsonResponse({
+        "invoice_number": SalesTransaction.next_invoice_number(selected_date),
+        "pending_count": pending_count,
+        "finalized_count": finalized_count,
+        "invoices": invoice_list,
+        "date_iso": selected_date.isoformat(),
+        "date_display": selected_date.strftime("%d %b %Y"),
+        "weekday": selected_date.strftime("%A"),
+    })
 
 
 def _finalized_summary_transactions(group, selected_date, selected_year, selected_month, route_id):
@@ -559,9 +758,10 @@ def _finalized_summary_transactions(group, selected_date, selected_year, selecte
     return transactions
 
 
+@login_required
 def daily_summary(request, report_date=None):
     group = get_current_group(request)
-    today = date.today()
+    today = timezone.localdate()
     date_filter = report_date or request.GET.get("date")
     try:
         selected_date = date.fromisoformat(date_filter) if date_filter else None
@@ -593,10 +793,16 @@ def daily_summary(request, report_date=None):
         "credit": sum((getattr(getattr(sale, "reconciliation", None), "credit", Decimal("0")) for sale in transactions), Decimal("0")),
         "payment_discount": sum((getattr(getattr(sale, "reconciliation", None), "discount", Decimal("0")) for sale in transactions), Decimal("0")),
         "others": sum((getattr(getattr(sale, "reconciliation", None), "others", Decimal("0")) for sale in transactions), Decimal("0")),
-        "shortage": sum((getattr(getattr(sale, "reconciliation", None), "shortage", sale.grand_total_sale) for sale in transactions), Decimal("0")),
+        "shortage": sum((getattr(getattr(sale, "reconciliation", None), "shortage", sale.net_sale) for sale in transactions), Decimal("0")),
         "order_qty": sum((sum((item.order_quantity for item in sale.items.all()), Decimal("0")) for sale in transactions), Decimal("0")),
         "return_qty": sum((sum((item.return_quantity for item in sale.items.all()), Decimal("0")) for sale in transactions), Decimal("0")),
         "damage_qty": sum((sum((damage.quantity for damage in sale.damages.all()), Decimal("0")) for sale in transactions), Decimal("0")),
+        "total_profit": sum((sale.total_profit for sale in transactions), Decimal("0")),
+        "final_profit": sum((sale.final_profit for sale in transactions), Decimal("0")),
+        "dairy_sales": sum((sale.dairy_sale_total for sale in transactions), Decimal("0")),
+        "dairy_profit": sum((sale.dairy_profit_total for sale in transactions), Decimal("0")),
+        "nondairy_sales": sum((sale.nondairy_sale_total for sale in transactions), Decimal("0")),
+        "nondairy_profit": sum((sale.nondairy_profit_total for sale in transactions), Decimal("0")),
     }
     daily_records = [
         {
@@ -617,8 +823,26 @@ def daily_summary(request, report_date=None):
             "returns": sale.return_total,
             "damage": sale.damage_total,
             "discount": sale.total_discount,
-            "shortage": getattr(getattr(sale, "reconciliation", None), "shortage", sale.grand_total_sale),
+            "cash": getattr(getattr(sale, "reconciliation", None), "cash", Decimal("0")) or Decimal("0"),
+            "expenses": getattr(getattr(sale, "reconciliation", None), "expenses", Decimal("0")) or Decimal("0"),
+            "credit": getattr(getattr(sale, "reconciliation", None), "credit", Decimal("0")) or Decimal("0"),
+            "others": getattr(getattr(sale, "reconciliation", None), "others", Decimal("0")) or Decimal("0"),
+            "payment_discount": getattr(getattr(sale, "reconciliation", None), "discount", Decimal("0")) or Decimal("0"),
+            "settled_total": (
+                (getattr(getattr(sale, "reconciliation", None), "cash", Decimal("0")) or Decimal("0"))
+                + (getattr(getattr(sale, "reconciliation", None), "expenses", Decimal("0")) or Decimal("0"))
+                + (getattr(getattr(sale, "reconciliation", None), "credit", Decimal("0")) or Decimal("0"))
+                + (getattr(getattr(sale, "reconciliation", None), "others", Decimal("0")) or Decimal("0"))
+                + (getattr(getattr(sale, "reconciliation", None), "discount", Decimal("0")) or Decimal("0"))
+            ),
+            "shortage": getattr(getattr(sale, "reconciliation", None), "shortage", sale.net_sale),
             "net": sale.net_sale,
+            "total_profit": sale.total_profit,
+            "final_profit": sale.final_profit,
+            "dairy_sales": sale.dairy_sale_total,
+            "dairy_profit": sale.dairy_profit_total,
+            "nondairy_sales": sale.nondairy_sale_total,
+            "nondairy_profit": sale.nondairy_profit_total,
         }
         for sale in transactions
     ]
@@ -640,11 +864,15 @@ def daily_summary(request, report_date=None):
                     "sale": Decimal("0"),
                     "pieces": Decimal("0"),
                     "value": Decimal("0"),
+                    "profit": Decimal("0"),
+                    "profit_pct": item.profit_percentage,
+                    "is_dairy": item.is_dairy,
                 },
             )
             detail["sale"] += item.sale_quantity
             detail["pieces"] += item.sale_quantity
             detail["value"] += item.sale_value
+            detail["profit"] += item.profit_amount
     export_query = f"?year={selected_year}&month={selected_month}{('&route=' + route_id) if route_id else ''}"
     excel_export_url = f"/reports/daily/export/?date={selected_date}" if selected_date else f"/reports/monthly/export/{export_query}"
     pdf_export_url = f"/reports/monthly/export/pdf/{export_query}"
@@ -663,6 +891,7 @@ def _finalized_invoice_for_current_group(request, pk):
     return group, transaction
 
 
+@login_required
 def sales_invoice_detail(request, pk):
     """Render a finalized invoice as report history, never as an edit form."""
     _, transaction = _finalized_invoice_for_current_group(request, pk)
@@ -678,6 +907,7 @@ def sales_invoice_detail(request, pk):
     )
 
 
+@login_required
 def sales_invoice_pdf(request, pk):
     """Render the read-only invoice detail view as a print-ready PDF."""
     from reportlab.lib import colors
@@ -830,28 +1060,28 @@ def sales_invoice_pdf(request, pk):
 
     product_rows = [[
         table_header("Product"), table_header("Category"), table_header("CTN"), table_header("Dealer<br/>price"),
-        table_header("Trade<br/>price"), table_header("FOC<br/>price"), table_header("Sale<br/>price"),
+        table_header("Sale<br/>price"),
         table_header("Order<br/>qty"), table_header("Order<br/>value"), table_header("Return<br/>qty"),
         table_header("Return<br/>value"), table_header("Sale<br/>qty"), table_header("Sale<br/>value"),
         table_header("Damage<br/>qty"), table_header("Damage<br/>value"), table_header("Free<br/>product"),
-        table_header("Free<br/>value"), table_header("Line<br/>discount"),
+        table_header("Line<br/>discount"),
     ]]
     items = list(transaction.items.all())
     for item in items:
         product_rows.append(
             [
                 product_cell(item.product_name_snapshot, product_name_style), product_cell(item.category_snapshot), str(item.ctn_size_snapshot),
-                money(item.dealer_price_snapshot), money(item.trade_price_snapshot), money(item.foc_snapshot), money(item.sale_price_snapshot),
+                money(item.dealer_price_snapshot), money(item.sale_price_snapshot),
                 f"{item.order_quantity:.2f}", money(item.order_value), f"{item.return_quantity:.2f}", money(item.return_value),
                 f"{item.sale_quantity:.2f}", money(item.sale_value), f"{item.damage_quantity:.2f}", money(item.damage_value),
-                f"{item.free_product_quantity:.2f}", money(item.free_product_value), money(item.discount),
+                f"{item.free_product_quantity:.2f}", money(item.discount),
             ]
         )
     if not items:
-        product_rows.append(["No product lines were saved on this invoice."] + [""] * 17)
+        product_rows.append(["No product lines were saved on this invoice."] + [""] * 14)
     products_table = Table(
         product_rows,
-        colWidths=[26 * mm, 17 * mm, 8 * mm, 15 * mm, 15 * mm, 15 * mm, 15 * mm, 12 * mm, 16 * mm, 12 * mm, 16 * mm, 12 * mm, 16 * mm, 12 * mm, 16 * mm, 12 * mm, 16 * mm, 17 * mm],
+        colWidths=[38 * mm, 24 * mm, 12 * mm, 19 * mm, 19 * mm, 15 * mm, 19 * mm, 15 * mm, 19 * mm, 15 * mm, 19 * mm, 15 * mm, 19 * mm, 16 * mm, 20 * mm],
         repeatRows=1,
     )
     products_table.setStyle(
@@ -883,13 +1113,12 @@ def sales_invoice_pdf(request, pk):
         ],
     ]
     financial_rows = [
-        [table_header("Order value"), table_header("Total sale"), table_header("Total damage"), table_header("Total discount"), table_header("Free product value"), table_header("Net sale")],
+        [table_header("Order value"), table_header("Total sale"), table_header("Total damage"), table_header("Total discount"), table_header("Net sale")],
         [
             money(transaction.order_total),
             money(transaction.sale_total),
             money(transaction.damage_total),
             money(transaction.total_discount),
-            money(transaction.free_product_total),
             money(transaction.net_sale),
         ],
     ]
@@ -971,9 +1200,11 @@ def sales_invoice_pdf(request, pk):
     return response
 
 
+@login_required
 def sales_edit(request, pk):
     group = get_current_group(request)
     transaction = get_object_or_404(SalesTransaction.objects.filter(group=group).select_related("route").prefetch_related("items", "reconciliation"), pk=pk)
+    _verify_sales_ownership(request, transaction)
 
     def pending_context(current_transaction):
         if current_transaction.status == SalesTransaction.Status.PENDING:
@@ -985,25 +1216,61 @@ def sales_edit(request, pk):
     stock_confirmation_signature = ""
     if request.method == "POST":
         try:
-            with db_transaction.atomic():
-                transaction = SalesTransaction.objects.select_for_update().get(pk=pk, group=group)
-                was_pending = transaction.status == SalesTransaction.Status.PENDING
-                save_action = request.POST.get("save_action", "pending" if transaction.status == SalesTransaction.Status.PENDING else "finalize")
-                if request.POST.get("confirm_short_stock") == "1":
-                    save_action = "finalize"
-                if save_action not in {"pending", "finalize"}:
-                    raise ValueError("Unknown save action.")
-                if was_pending and "item_id" in request.POST:
+            save_action = request.POST.get("save_action", "pending" if transaction.status == SalesTransaction.Status.PENDING else "finalize")
+            if request.POST.get("confirm_short_stock") == "1":
+                save_action = "finalize"
+            if save_action not in {"pending", "finalize"}:
+                raise ValueError("Unknown save action.")
+
+            was_pending = transaction.status == SalesTransaction.Status.PENDING
+
+            if was_pending and "item_id" in request.POST:
+                with db_transaction.atomic():
+                    transaction = SalesTransaction.objects.select_for_update().get(pk=pk, group=group)
                     items = _save_pending_item_rows(transaction, group, request.POST)
-                    if save_action == "finalize":
-                        confirmation = (
-                            request.POST.get("confirm_short_stock")
-                            if request.POST.get("stock_confirmation_signature")
-                            == _pending_stock_confirmation_signature(group, request.POST)
-                            else None
+                    reconciliation, _ = PaymentReconciliation.objects.get_or_create(transaction=transaction)
+                    for field in ("cash", "expenses", "credit", "discount", "others"):
+                        raw_val = request.POST.get(field)
+                        if field == "discount" and raw_val is None:
+                            raw_val = request.POST.get("payment_discount")
+                        setattr(reconciliation, field, Decimal(str(raw_val or 0)))
+                    reconciliation.save()
+                    currency_count = CurrencyCount.objects.filter(transaction=transaction).first()
+                    if request.POST.get("currency_count_active") == "1":
+                        currency_count = update_currency_count_from_request(
+                            request, currency_count or CurrencyCount(transaction=transaction)
                         )
-                        _validate_edit_stock_requirements(transaction, items, confirmation)
-                else:
+                        if currency_count.total_cash > 0 or not request.POST.get("cash"):
+                            reconciliation.cash = currency_count.total_cash
+                            reconciliation.save()
+                    elif currency_count and not request.POST.get("cash") and currency_count.total_cash > 0:
+                        reconciliation.cash = currency_count.total_cash
+                        reconciliation.save()
+                    transaction.notes = request.POST.get("notes", "").strip()
+                    transaction.save(update_fields=["notes", "updated_at"])
+
+                if save_action == "finalize":
+                    if not transaction.items.exists():
+                        raise ValueError("Add at least one product before final save.")
+                    confirmation = (
+                        request.POST.get("confirm_short_stock")
+                        if request.POST.get("stock_confirmation_signature")
+                        == _pending_stock_confirmation_signature(group, request.POST)
+                        else None
+                    )
+                    _validate_edit_stock_requirements(transaction, items, confirmation)
+                    with db_transaction.atomic():
+                        transaction = SalesTransaction.objects.select_for_update().get(pk=pk, group=group)
+                        transaction.status = SalesTransaction.Status.FINALIZED
+                        transaction.save(update_fields=["status", "updated_at"])
+                        _record_finalized_inventory_effects(transaction, items)
+                    return redirect("daily-summary-date", transaction.date.isoformat())
+
+                return redirect(f"{reverse('pending-sales')}?date={transaction.date.isoformat()}")
+
+            else:
+                with db_transaction.atomic():
+                    transaction = SalesTransaction.objects.select_for_update().get(pk=pk, group=group)
                     items = list(transaction.items.select_related("product").all())
                     for item in items:
                         item.order_quantity = request.POST.get(f"order_quantity_{item.pk}") or item.order_quantity
@@ -1012,8 +1279,6 @@ def sales_edit(request, pk):
                         _validate_edit_stock_requirements(transaction, items, confirmation)
                     for item in items:
                         item.return_quantity = request.POST.get(f"return_quantity_{item.pk}") or item.return_quantity
-                        # FOC quantity is retained for older invoices even though
-                        # the sheet now presents the product's FOC price column.
                         item.foc_quantity = request.POST.get(f"foc_quantity_{item.pk}") or item.foc_quantity
                         item.free_product_quantity = request.POST.get(f"free_product_quantity_{item.pk}") or item.free_product_quantity
                         item.damage_quantity = request.POST.get(f"damage_quantity_{item.pk}") or item.damage_quantity
@@ -1023,37 +1288,34 @@ def sales_edit(request, pk):
                         item.foc_snapshot = request.POST.get(f"foc_price_{item.pk}") or item.foc_snapshot
                         item.sale_price_snapshot = request.POST.get(f"sale_price_{item.pk}") or item.sale_price_snapshot
                         item.save()
-                        if not was_pending:
-                            damage = Damage.objects.filter(related_transaction=transaction, product=item.product).first()
-                            if damage:
-                                damage.quantity = item.damage_quantity
-                                damage.save()
-                            elif item.damage_quantity > 0:
-                                Damage.objects.create(date=transaction.date, product=item.product, quantity=item.damage_quantity, related_transaction=transaction, reason="Updated during invoice edit")
-                reconciliation, _ = PaymentReconciliation.objects.get_or_create(transaction=transaction)
-                for field in ("cash", "expenses", "credit", "discount", "others"):
-                    setattr(reconciliation, field, request.POST.get(field) or 0)
-                reconciliation.save()
-                currency_count = CurrencyCount.objects.filter(transaction=transaction).first()
-                if currency_count or request.POST.get("currency_count_active") == "1":
-                    currency_count = update_currency_count_from_request(
-                        request, currency_count or CurrencyCount(transaction=transaction)
-                    )
-                    reconciliation.cash = currency_count.total_cash
+                        damage = Damage.objects.filter(related_transaction=transaction, product=item.product).first()
+                        if damage:
+                            damage.quantity = item.damage_quantity
+                            damage.save()
+                        elif item.damage_quantity > 0:
+                            Damage.objects.create(date=transaction.date, product=item.product, unit_snapshot=item.unit_snapshot or getattr(item.product, "unit_display", "PCS"), quantity=item.damage_quantity, related_transaction=transaction, reason="Updated during invoice edit")
+                    reconciliation, _ = PaymentReconciliation.objects.get_or_create(transaction=transaction)
+                    for field in ("cash", "expenses", "credit", "discount", "others"):
+                        raw_val = request.POST.get(field)
+                        if field == "discount" and raw_val is None:
+                            raw_val = request.POST.get("payment_discount")
+                        setattr(reconciliation, field, Decimal(str(raw_val or 0)))
                     reconciliation.save()
-                transaction.notes = request.POST.get("notes", "").strip()
-                if transaction.status == SalesTransaction.Status.PENDING:
-                    if save_action == "finalize" and not transaction.items.exists():
-                        raise ValueError("Add at least one product before final save.")
-                    transaction.status = SalesTransaction.Status.FINALIZED if save_action == "finalize" else SalesTransaction.Status.PENDING
-                else:
+                    currency_count = CurrencyCount.objects.filter(transaction=transaction).first()
+                    if request.POST.get("currency_count_active") == "1":
+                        currency_count = update_currency_count_from_request(
+                            request, currency_count or CurrencyCount(transaction=transaction)
+                        )
+                        if currency_count.total_cash > 0 or not request.POST.get("cash"):
+                            reconciliation.cash = currency_count.total_cash
+                            reconciliation.save()
+                    elif currency_count and not request.POST.get("cash") and currency_count.total_cash > 0:
+                        reconciliation.cash = currency_count.total_cash
+                        reconciliation.save()
+                    transaction.notes = request.POST.get("notes", "").strip()
                     transaction.status = SalesTransaction.Status.FINALIZED
-                transaction.save(update_fields=["notes", "status", "updated_at"])
-                if was_pending and transaction.status == SalesTransaction.Status.FINALIZED:
-                    _record_finalized_inventory_effects(transaction, items)
-            if transaction.status == SalesTransaction.Status.PENDING:
-                return redirect(f"{reverse('pending-sales')}?date={transaction.date.isoformat()}")
-            return redirect("daily-summary-date", transaction.date.isoformat())
+                    transaction.save(update_fields=["notes", "status", "updated_at"])
+                return redirect("daily-summary-date", transaction.date.isoformat())
         except StockShortageWarning as exc:
             stock_warnings = exc.warnings
             stock_confirmation_signature = (
@@ -1066,7 +1328,7 @@ def sales_edit(request, pk):
             _apply_edit_form_data(transaction, request.POST)
             currency_count = CurrencyCount.objects.filter(transaction=transaction).first()
             template_name = "sales/pending_edit.html" if transaction.status == SalesTransaction.Status.PENDING else "sales/edit.html"
-            reconciliation = PaymentReconciliation.objects.filter(transaction=transaction).first()
+            reconciliation = getattr(transaction, "reconciliation", None) or PaymentReconciliation.objects.filter(transaction=transaction).first()
             return render(request, template_name, {"transaction": transaction, "reconciliation": reconciliation, "error": error, "stock_warnings": stock_warnings, "stock_confirmation_signature": stock_confirmation_signature, "form_data": request.POST, **currency_count_context(currency_count, request.POST), **pending_context(transaction)})
         except Exception as exc:
             logger.exception("Daily Sales invoice edit failed")
@@ -1074,18 +1336,20 @@ def sales_edit(request, pk):
             _apply_edit_form_data(transaction, request.POST)
             currency_count = CurrencyCount.objects.filter(transaction=transaction).first()
             template_name = "sales/pending_edit.html" if transaction.status == SalesTransaction.Status.PENDING else "sales/edit.html"
-            reconciliation = PaymentReconciliation.objects.filter(transaction=transaction).first()
+            reconciliation = getattr(transaction, "reconciliation", None) or PaymentReconciliation.objects.filter(transaction=transaction).first()
             return render(request, template_name, {"transaction": transaction, "reconciliation": reconciliation, "error": str(exc), "stock_warnings": stock_warnings, "stock_confirmation_signature": stock_confirmation_signature, "form_data": request.POST, **currency_count_context(currency_count, request.POST), **pending_context(transaction)})
     currency_count = CurrencyCount.objects.filter(transaction=transaction).first()
-    reconciliation = PaymentReconciliation.objects.filter(transaction=transaction).first()
+    reconciliation, _ = PaymentReconciliation.objects.get_or_create(transaction=transaction)
     return render(request, template_name, {"transaction": transaction, "reconciliation": reconciliation, "stock_warnings": stock_warnings, **currency_count_context(currency_count), **pending_context(transaction)})
 
 
+@login_required
 def product_history(request, product_id):
     from django.shortcuts import get_object_or_404
 
     group = get_current_group(request)
     product = get_object_or_404(Product, pk=product_id, group=group)
+    _verify_sales_ownership(request, product)
     items = SalesItem.objects.filter(group=group, product=product).select_related("transaction", "transaction__route").order_by("transaction__date", "transaction__created_at")
     return render(request, "sales/product_history.html", {
         "product": product,
@@ -1098,3 +1362,127 @@ def product_history(request, product_id):
             "value": sum((item.sale_value for item in items), Decimal("0")),
         },
     })
+
+
+@login_required
+@require_POST
+def reset_group_sales(request):
+    group = get_current_group(request)
+    if not group:
+        messages.error(request, "No active business group selected.")
+        return redirect("daily-summary-page")
+
+    confirm_phrase = request.POST.get("confirm_phrase")
+    if confirm_phrase is not None and confirm_phrase.strip() != "YES":
+        messages.error(request, "Confirmation phrase must be 'YES' to clear sales records.")
+        return redirect("daily-summary-page")
+
+    sales_qs = SalesTransaction.objects.filter(group=group)
+    if not sales_qs.exists():
+        messages.info(request, f"No sales records found to clear in '{group.name}'.")
+        return redirect("daily-summary-page")
+
+    try:
+        with db_transaction.atomic():
+            deleted_count, _ = sales_qs.delete()
+            messages.success(
+                request,
+                f"Successfully cleared all sales records ({deleted_count} items removed) for '{group.name}'.",
+            )
+    except Exception as exc:
+        messages.error(request, f"Failed to clear sales records: {exc}")
+
+    return redirect("daily-summary-page")
+
+
+@login_required
+def route_management(request):
+    group = get_current_group(request)
+    routes = Route.objects.filter(group=group).order_by("route_name", "id")
+    next_url = request.GET.get("next") or request.POST.get("next") or ""
+    context = {
+        "routes": routes,
+        "current_group": group,
+        "weekday_choices": Route.WEEKDAY_CHOICES,
+        "next_url": next_url,
+    }
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "create_route":
+                route_name = request.POST.get("route_name", "").strip()
+                weekday = request.POST.get("weekday", "").strip() or Route.SATURDAY
+                if not route_name:
+                    raise ValidationError("Route name is required.")
+                if weekday not in dict(Route.WEEKDAY_CHOICES):
+                    weekday = Route.SATURDAY
+                route = Route(group=group, route_name=route_name, weekday=weekday, active=True)
+                route.save()
+                messages.success(request, f"Route '{route.route_name}' was created.")
+            elif action in ("edit_route", "toggle_route", "delete_route"):
+                route = get_object_or_404(Route, pk=request.POST.get("route_id"), group=group)
+                if action == "edit_route":
+                    route_name = request.POST.get("route_name", "").strip()
+                    weekday = request.POST.get("weekday", "").strip()
+                    if not route_name:
+                        raise ValidationError("Route name cannot be empty.")
+                    if weekday and weekday in dict(Route.WEEKDAY_CHOICES):
+                        route.weekday = weekday
+                    route.route_name = route_name
+                    route.save()
+                    messages.success(request, f"Route '{route.route_name}' updated.")
+                elif action == "toggle_route":
+                    route.active = not route.active
+                    route.save(update_fields=["active"])
+                    messages.success(request, f"Route '{route.route_name}' was {'activated' if route.active else 'deactivated'}.")
+                else:
+                    if route.sales_transactions.exists():
+                        raise ValidationError("Cannot delete route because sales invoices exist on this route.")
+                    if route.dealers.exists():
+                        raise ValidationError("Cannot delete route because shops are registered to it.")
+                    route_name = route.route_name
+                    route.delete()
+                    messages.success(request, f"Route '{route_name}' deleted.")
+        except Exception as exc:
+            context["error"] = str(exc)
+            return render(request, "sales/route_management.html", context)
+        if next_url:
+            from django.urls import reverse
+            return redirect(f"{reverse('route-management')}?next={next_url}")
+        return redirect("route-management")
+    return render(request, "sales/route_management.html", context)
+
+
+@login_required
+@require_POST
+def reopen_sales_invoice(request, pk):
+    """Reopen a finalized Daily Sales invoice back to Pending status for corrections."""
+    group = get_current_group(request)
+    transaction = get_object_or_404(
+        SalesTransaction.objects.filter(group=group, status=SalesTransaction.Status.FINALIZED),
+        pk=pk,
+    )
+    invoice_number = transaction.invoice_number
+    try:
+        with db_transaction.atomic():
+            from inventory.models import StockTransaction
+            ref_pattern = f"invoice {invoice_number}"
+            StockTransaction.objects.filter(
+                group=group,
+                reference__icontains=ref_pattern,
+            ).delete()
+
+            Damage.objects.filter(related_transaction=transaction).delete()
+
+            transaction.status = SalesTransaction.Status.PENDING
+            transaction.save(update_fields=["status", "updated_at"])
+
+        messages.success(request, f"Invoice '{invoice_number}' reopened as Pending. You can now adjust returns, damages, and payments.")
+        return redirect("sales-edit", pk=transaction.pk)
+    except Exception as exc:
+        logger.exception("Failed to reopen invoice")
+        messages.error(request, f"Failed to reopen invoice '{invoice_number}': {exc}")
+        return redirect("sales-invoice-detail", pk=pk)
+
+
+

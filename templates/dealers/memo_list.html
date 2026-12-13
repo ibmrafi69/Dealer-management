@@ -1,0 +1,167 @@
+{% extends "base_app.html" %}
+{% block title %}Memo Generator | AAFIA ENTERPRISE{% endblock %}
+
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Delivery & Sales Invoicing</p>
+        <h1>Memo Generator</h1>
+        <p class="setup-subtitle">Create, calculate, and print official A4 sales and delivery memos for any customer or shop.</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="dark-button" href="{% url 'memo-generator-create' %}">+ Create New Memo</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Summary KPI Cards -->
+<section class="metric-grid" style="margin-bottom: 20px;">
+    <article class="metric-card metric-primary">
+        <span>Total Memos Created</span>
+        <strong>{{ total_memos_count }}</strong>
+        <small>Total records across enterprise</small>
+    </article>
+    <article class="metric-card">
+        <span>Total Memo Value</span>
+        <strong style="color: #1e3a8a;">৳{{ total_amount_sum|floatformat:2 }}</strong>
+        <small>Combined sales value</small>
+    </article>
+    <article class="metric-card">
+        <span>Draft Memos</span>
+        <strong>{{ draft_count }}</strong>
+        <small>Saved memos ready for delivery</small>
+    </article>
+    <article class="metric-card">
+        <span>Posted to Ledger</span>
+        <strong>{{ finalized_count }}</strong>
+        <small>Finalized in shop credit ledger</small>
+    </article>
+</section>
+
+<!-- Filter Toolbar -->
+<form class="report-filter" method="get" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 20px;">
+    <label style="flex: 1; min-width: 200px;">
+        <span style="display: block; font-size: 11px; font-weight: 600; color: var(--app-muted); margin-bottom: 4px;">Search Memo / Customer</span>
+        <input name="q" value="{{ query }}" placeholder="Memo no, customer, shop, phone..." style="width: 100%;">
+    </label>
+    <label style="min-width: 140px;">
+        <span style="display: block; font-size: 11px; font-weight: 600; color: var(--app-muted); margin-bottom: 4px;">Status</span>
+        <select name="status" style="width: 100%;">
+            <option value="">All Statuses</option>
+            <option value="DRAFT"{% if status_filter == 'DRAFT' %} selected{% endif %}>Draft</option>
+            <option value="FINALIZED"{% if status_filter == 'FINALIZED' %} selected{% endif %}>Posted / Finalized</option>
+        </select>
+    </label>
+    <label style="min-width: 140px;">
+        <span style="display: block; font-size: 11px; font-weight: 600; color: var(--app-muted); margin-bottom: 4px;">Date</span>
+        <input type="date" name="date" value="{{ date_filter }}" style="width: 100%;">
+    </label>
+    <div style="display: flex; gap: 8px;">
+        <button class="outline-button" type="submit">Filter</button>
+        {% if query or status_filter or date_filter %}
+        <a class="outline-button" href="{% url 'memo-generator' %}">Reset</a>
+        {% endif %}
+    </div>
+</form>
+
+<!-- Memos Table -->
+<section class="table-panel">
+    <div class="section-heading">
+        <div>
+            <h2>Memo Records</h2>
+            <span>Official memos across AAFIA ENTERPRISE</span>
+        </div>
+        <span>{{ memos|length }} record{{ memos|length|pluralize }}</span>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Memo</th>
+                    <th>Date</th>
+                    <th>Recipient / Customer</th>
+                    <th>Shop / Party</th>
+                    <th style="text-align: center;">Items</th>
+                    <th style="text-align: right;">Total Amount</th>
+                    <th>Status</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for memo in memos %}
+                <tr>
+                    <td>
+                        <a href="{% url 'memo-generator-detail' memo.pk %}" style="font-weight: 700; color: #1e40af; text-decoration: none;">
+                            Credit Memo
+                        </a>
+                    </td>
+                    <td>{{ memo.date|date:"d M, Y" }}</td>
+                    <td>
+                        <strong>{{ memo.recipient_name }}</strong>
+                        {% if memo.recipient_phone %}
+                        <small style="display: block; color: var(--app-muted);">{{ memo.recipient_phone }}</small>
+                        {% endif %}
+                        {% if memo.recipient_address %}
+                        <small style="display: block; color: #64748b; font-size: 11px;">{{ memo.recipient_address|truncatechars:35 }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if memo.dealer %}
+                        <span class="product-code-pill">{{ memo.dealer.code }}</span> {{ memo.dealer.name }}
+                        {% else %}
+                        <span style="color: var(--app-muted); font-size: 12px;">Direct Customer</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;">{{ memo.items.count }} item{{ memo.items.count|pluralize }}</td>
+                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                        <strong style="color: #0f172a;">৳{{ memo.total_amount|floatformat:2 }}</strong>
+                        {% if memo.discount > 0 %}
+                        <small style="display: block; color: #16a34a; font-size: 11px;">Disc: -৳{{ memo.discount|floatformat:2 }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if memo.status == "FINALIZED" %}
+                        <span class="status-pill active">&#10003; POSTED</span>
+                        {% else %}
+                        <span class="status-pill pending">&#9679; DRAFT</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a class="action-btn action-btn-neutral" href="{% url 'memo-generator-detail' memo.pk %}" title="View and Print">
+                                View
+                            </a>
+                            <a class="action-btn action-btn-neutral" href="{% url 'memo-generator-pdf' memo.pk %}" download title="Download A4 PDF">
+                                PDF
+                            </a>
+                            <form method="post" action="{% url 'memo-generator-delete' memo.pk %}" style="display:inline; margin:0;" onsubmit="return confirm('Are you sure you want to permanently delete this Credit Memo? This action cannot be undone.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{% url 'memo-generator' %}">
+                                <button type="submit" class="action-btn action-btn-danger" title="Delete Memo">
+                                    Delete
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="empty-state" style="text-align: center; padding: 36px 20px;">
+                        <p style="margin-bottom: 12px; font-size: 15px; color: #64748b;">No delivery memos have been recorded yet.</p>
+                        <a class="dark-button" href="{% url 'memo-generator-create' %}">+ Create First Memo</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+

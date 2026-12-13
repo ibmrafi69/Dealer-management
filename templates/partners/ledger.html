@@ -1,0 +1,366 @@
+{% extends "base_app.html" %}
+{% load static %}
+
+{% block title %}Business Partner Ledger | {{ group.name }}{% endblock %}
+
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">{{ group.name }} · Partner Accounting</p>
+        <h1>Business Partner Ledger</h1>
+        <p class="setup-subtitle">Official company ledger statement, progressive running balance, and monthly records.</p>
+    </div>
+    <div class="setup-header-actions">
+        <button type="button" class="dark-button" onclick="document.getElementById('insert-row-panel').scrollIntoView({behavior: 'smooth'}); document.getElementById('id_narration').focus();">+ Insert Row</button>
+        <a href="?tab={% if tab == 'months' %}ledger{% else %}months{% endif %}&month={{ selected_month_str }}" class="outline-button">
+            {% if tab == 'months' %}&larr; View Current Month Sheet{% else %}&#128197; Monthly Ledger List{% endif %}
+        </a>
+        <a href="{% url 'partner-statement' %}?month={{ selected_month_str }}" target="_blank" class="outline-button">&#128438; Print Statement</a>
+        <a href="{% url 'partner-pdf' %}?month={{ selected_month_str }}" class="dark-button" style="background: linear-gradient(180deg, #059669 0%, #047857 100%); border-color: #047857;">&#128196; Download PDF</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="messages-container" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <div class="setup-message {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Modern Company Header & Real-time Metrics Card -->
+<section class="form-panel" style="margin-bottom: 20px; padding: 20px 24px; background: #ffffff; border-radius: 12px; border: 1px solid #cbd5e1; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);">
+    <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: center;">
+        <!-- Left Column: Company Partner Profile -->
+        <div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                <span style="background: #eff6ff; color: #2563eb; font-weight: bold; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid #bfdbfe;">
+                    {{ partner.code }}
+                </span>
+                <h2 style="font-size: 18px; margin: 0; color: #0f172a; font-weight: 700;">{{ partner.name }}</h2>
+                <button type="button" onclick="document.getElementById('edit-profile-modal').style.display='block';" class="outline-button sm" style="min-height: 26px; padding: 1px 8px; font-size: 11px; margin-left: 6px;">&#9998; Edit</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #475569;">
+                <div><b>Address:</b> {{ partner.address|default:'-' }}</div>
+                <div><b>Phone / Location:</b> {{ partner.phone|default:'-' }}</div>
+            </div>
+        </div>
+
+        <!-- Right Column: Month Financial Metrics -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 14px;">
+                <span style="display: block; font-size: 11px; font-weight: 650; color: #166534; text-transform: uppercase; letter-spacing: 0.04em;">Month Debit</span>
+                <strong style="display: block; font-size: 16px; font-family: monospace; color: #15803d; margin-top: 4px;">
+                    Tk. {{ statement.total_debit|floatformat:2 }}
+                </strong>
+            </div>
+            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 14px;">
+                <span style="display: block; font-size: 11px; font-weight: 650; color: #991b1b; text-transform: uppercase; letter-spacing: 0.04em;">Month Credit</span>
+                <strong style="display: block; font-size: 16px; font-family: monospace; color: #b91c1c; margin-top: 4px;">
+                    Tk. {{ statement.total_credit|floatformat:2 }}
+                </strong>
+            </div>
+            <div style="grid-column: span 2; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12.5px; font-weight: 700; color: #0f172a;">Month Net Balance:</span>
+                <strong style="font-size: 17px; font-family: monospace; font-weight: 800; {% if statement.closing_balance > 0 %}color: #15803d;{% elif statement.closing_balance < 0 %}color: #b91c1c;{% else %}color: #334155;{% endif %}">
+                    Tk. {{ statement.closing_balance_formatted }}
+                </strong>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Month Navigation Bar -->
+<section style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 18px;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+        <a href="?month={{ statement.prev_year }}-{{ statement.prev_month|stringformat:'02d' }}" class="outline-button sm" style="min-height: 32px; padding: 0 14px;">
+            &laquo; Prev Month
+        </a>
+        <strong style="font-size: 15px; color: #0f172a; padding: 0 8px;">
+            {{ statement.month_label }}
+        </strong>
+        <a href="?month={{ statement.next_year }}-{{ statement.next_month|stringformat:'02d' }}" class="outline-button sm" style="min-height: 32px; padding: 0 14px;">
+            Next Month &raquo;
+        </a>
+    </div>
+
+    <!-- Quick Month Switcher Dropdown -->
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <label style="font-size: 12px; font-weight: 650; color: #475569;">Select Month:</label>
+        <select onchange="window.location.href='?month=' + this.value;" class="form-control" style="min-height: 34px; font-size: 12.5px; padding: 2px 10px; width: 170px;">
+            {% for m in monthly_list %}
+            <option value="{{ m.year }}-{{ m.month|stringformat:'02d' }}"{% if m.year == year and m.month == month %} selected{% endif %}>
+                {{ m.month_label }} ({{ m.tx_count }})
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div>
+        <span class="status-pill info" style="font-size: 12px; padding: 4px 12px;">{{ statement.rows|length }} Transaction{{ statement.rows|length|pluralize }} in {{ statement.month_label }}</span>
+    </div>
+</section>
+
+{% if tab == 'months' %}
+<!-- ======================================================== -->
+<!-- MONTHLY LEDGER LIST (Archive & Overview)                 -->
+<!-- ======================================================== -->
+<section class="table-panel" style="margin-bottom: 30px;">
+    <div class="section-heading" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div>
+            <h2 style="font-size: 16px; margin: 0;">Monthly Ledger Archive</h2>
+            <span style="font-size: 12px; color: #64748b;">Month-by-month financial summary and transaction history.</span>
+        </div>
+        <a href="?tab=ledger&month={{ selected_month_str }}" class="outline-button sm">&larr; Back to Sheet View</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr>
+                    <th>Month &amp; Year</th>
+                    <th style="text-align: right; width: 150px;">Total Debit</th>
+                    <th style="text-align: right; width: 150px;">Total Credit</th>
+                    <th style="text-align: right; width: 160px;">Month Balance</th>
+                    <th style="text-align: center; width: 100px;">Entries</th>
+                    <th style="text-align: center; width: 180px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in monthly_list %}
+                <tr {% if m.year == year and m.month == month %}style="background: #eff6ff; font-weight: 600;"{% endif %}>
+                    <td>
+                        <strong style="color: #0f172a; font-size: 13.5px;">{{ m.month_label }}</strong>
+                        {% if m.is_current %}<span class="status-pill success" style="font-size: 10px; margin-left: 6px;">Current</span>{% endif %}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-size: 13px; color: #15803d;">
+                        {% if m.total_debit > 0 %}Tk. {{ m.total_debit|floatformat:2 }}{% else %}0.00{% endif %}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-size: 13px; color: #b91c1c;">
+                        {% if m.total_credit > 0 %}Tk. {{ m.total_credit|floatformat:2 }}{% else %}0.00{% endif %}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-weight: bold; font-size: 13.5px;">
+                        Tk. {{ m.closing_balance|floatformat:2 }}
+                    </td>
+                    <td style="text-align: center;">{{ m.tx_count }}</td>
+                    <td style="text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a href="?tab=ledger&month={{ m.year }}-{{ m.month|stringformat:'02d' }}" class="action-btn action-btn-primary">Open Sheet &rarr;</a>
+                            <a href="{% url 'partner-pdf' %}?month={{ m.year }}-{{ m.month|stringformat:'02d' }}" class="action-btn action-btn-neutral">PDF</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% else %}
+<!-- ======================================================== -->
+<!-- MODERN REARRANGED TRANSACTION INSERTION CARD             -->
+<!-- ======================================================== -->
+<section id="insert-row-panel" class="form-panel" style="margin-bottom: 24px; padding: 18px 24px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);">
+    <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="background: #2563eb; color: #fff; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold;">+</span>
+            <strong style="font-size: 14px; color: #0f172a;">New Transaction Entry &mdash; {{ statement.month_label }}</strong>
+        </div>
+    </div>
+
+    <form method="post" action="{% url 'partner-transaction-insert' %}" style="display: flex; flex-direction: column; gap: 12px;">
+        {% csrf_token %}
+        <input type="hidden" name="target_year" value="{{ year }}">
+        <input type="hidden" name="target_month" value="{{ month }}">
+
+        <!-- Row 1: Core Transaction Metadata (4 Clean Columns) -->
+        <div style="display: grid; grid-template-columns: 140px 180px 180px 1fr; gap: 12px;">
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Date</label>
+                {{ quick_form.date }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Document No</label>
+                {{ quick_form.document_number }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Doc Type</label>
+                {{ quick_form.document_type }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Bank / Cash</label>
+                {{ quick_form.bank_cash }}
+            </div>
+        </div>
+
+        <!-- Row 2: Narration, Amounts, Allocations, and Action Button -->
+        <div style="display: grid; grid-template-columns: 2fr 130px 130px 120px 110px 110px; gap: 12px; align-items: end;">
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Narration / Description</label>
+                {{ quick_form.narration }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 700; color: #15803d; margin-bottom: 4px;">Debit(Tk.)</label>
+                {{ quick_form.debit }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 700; color: #b91c1c; margin-bottom: 4px;">Credit(Tk.)</label>
+                {{ quick_form.credit }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Allocation No</label>
+                {{ quick_form.allocation_no }}
+            </div>
+            <div>
+                <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">UNAllocated</label>
+                {{ quick_form.unallocated_amount }}
+            </div>
+            <div>
+                <button type="submit" class="dark-button" style="width: 100%; min-height: 38px; font-size: 12.5px; font-weight: 700; padding: 0 12px;">
+                    Save Row
+                </button>
+            </div>
+        </div>
+    </form>
+</section>
+
+<!-- ======================================================== -->
+<!-- MODERN REARRANGED LEDGER TABLE                           -->
+<!-- ======================================================== -->
+<section class="table-panel" style="margin-bottom: 30px; border-radius: 12px; border: 1px solid #cbd5e1; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); overflow: hidden;">
+    <div class="table-responsive">
+        <table class="data-table" style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+                <tr style="background: #f8fafc; border-bottom: 1px solid #cbd5e1;">
+                    <th style="width: 90px; text-align: center; padding: 9px 8px; color: #475569; font-weight: 700;">Date</th>
+                    <th style="width: 120px; text-align: center; padding: 9px 8px; color: #475569; font-weight: 700;">Document No</th>
+                    <th style="width: 130px; padding: 9px 8px; color: #475569; font-weight: 700;">Doc Type</th>
+                    <th style="padding: 9px 8px; color: #475569; font-weight: 700;">Narration</th>
+                    <th style="width: 110px; text-align: right; padding: 9px 8px; color: #15803d; font-weight: 700;">Debit(Tk.)</th>
+                    <th style="width: 110px; text-align: right; padding: 9px 8px; color: #b91c1c; font-weight: 700;">Credit(Tk.)</th>
+                    <th style="width: 125px; text-align: right; padding: 9px 8px; color: #0f172a; font-weight: 700;">Balance(Tk.)</th>
+                    <th style="width: 140px; text-align: center; padding: 9px 8px; color: #475569; font-weight: 700;">Bank / Cash</th>
+                    <th style="width: 95px; text-align: center; padding: 9px 8px; color: #475569; font-weight: 700;">Allocation No</th>
+                    <th style="width: 95px; text-align: center; padding: 9px 8px; color: #475569; font-weight: 700;">UNAllocated</th>
+                    <th style="width: 50px; text-align: center; padding: 9px 8px; color: #475569; font-weight: 700;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in statement.rows %}
+                <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;">
+                    <td style="text-align: center; padding: 8px;">{{ r.date|date:"d.m.Y" }}</td>
+                    <td style="text-align: center; padding: 8px; font-weight: bold; font-family: monospace; color: #1e293b;">
+                        {{ r.document_number }}
+                    </td>
+                    <td style="padding: 8px;">
+                        <span class="status-pill info" style="font-size: 11px; padding: 2px 8px;">{{ r.document_type }}</span>
+                    </td>
+                    <td style="padding: 8px; color: #334155;">{{ r.narration|default:'-' }}</td>
+                    <td style="text-align: right; font-family: monospace; font-weight: 650; color: #15803d; padding: 8px;">
+                        {% if r.debit > 0 %}{{ r.debit|floatformat:2 }}{% else %}0{% endif %}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-weight: 650; color: #b91c1c; padding: 8px;">
+                        {% if r.credit > 0 %}{{ r.credit|floatformat:2 }}{% else %}0{% endif %}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-weight: bold; font-size: 12.5px; padding: 8px; color: #0f172a;">
+                        {{ r.balance_formatted }}
+                    </td>
+                    <td style="text-align: center; padding: 8px; color: #475569;">{{ r.bank_cash|default:'-' }}</td>
+                    <td style="text-align: center; padding: 8px; color: #64748b;">{{ r.allocation_no|default:'' }}</td>
+                    <td style="text-align: center; padding: 8px; color: #64748b;">
+                        {% if r.unallocated_amount > 0 %}{{ r.unallocated_amount|floatformat:2 }}{% else %}0{% endif %}
+                    </td>
+                    <td style="text-align: center; padding: 8px;">
+                        <form method="post" action="{% url 'partner-transaction-delete' r.id %}" onsubmit="return confirm('Delete transaction {{ r.document_number }}?');">
+                            {% csrf_token %}
+                            <button type="submit" style="background: none; border: none; color: #dc2626; cursor: pointer; font-size: 16px; font-weight: bold; padding: 2px 6px;" title="Delete row">&times;</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="11" style="text-align: center; padding: 36px 16px; color: #64748b;">
+                        <div style="font-size: 14px; margin-bottom: 8px;">No transaction entries for {{ statement.month_label }}.</div>
+                        <span style="font-size: 12px;">Use the form above to insert your first transaction row.</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr style="background: #f8fafc; font-weight: bold; border-top: 2px solid #cbd5e1;">
+                    <td colspan="4" style="text-align: right; padding: 10px 14px; color: #0f172a; text-transform: uppercase; font-size: 12px;">Period Totals:</td>
+                    <td style="text-align: right; font-family: monospace; padding: 10px 8px; color: #15803d; font-size: 13px;">
+                        Tk. {{ statement.total_debit|floatformat:2 }}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; padding: 10px 8px; color: #b91c1c; font-size: 13px;">
+                        Tk. {{ statement.total_credit|floatformat:2 }}
+                    </td>
+                    <td style="text-align: right; font-family: monospace; font-size: 13.5px; padding: 10px 8px; color: #0f172a;">
+                        Tk. {{ statement.closing_balance_formatted }}
+                    </td>
+                    <td colspan="4"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<!-- EDIT COMPANY PROFILE MODAL -->
+<div id="edit-profile-modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(2px); overflow: auto;">
+    <div style="background: #fff; max-width: 600px; margin: 70px auto; border-radius: 12px; padding: 24px 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 1px solid #cbd5e1;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+            <h3 style="margin: 0; font-size: 16px; color: #0f172a;">Edit Company Partner Profile</h3>
+            <button type="button" onclick="document.getElementById('edit-profile-modal').style.display='none';" style="background: none; border: none; font-size: 22px; cursor: pointer; color: #64748b;">&times;</button>
+        </div>
+        <form method="post" action="{% url 'partner-profile-update' %}">
+            {% csrf_token %}
+            <div style="display: grid; grid-template-columns: 140px 1fr; gap: 14px; margin-bottom: 16px;">
+                <div>
+                    <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Partner Code</label>
+                    {{ profile_form.code }}
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Partner / Company Name</label>
+                    {{ profile_form.name }}
+                </div>
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Partner Address</label>
+                    {{ profile_form.address }}
+                </div>
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Phone Number / Location</label>
+                    {{ profile_form.phone }}
+                </div>
+                <div style="grid-column: span 2;">
+                    <label style="display: block; font-size: 11.5px; font-weight: 650; color: #334155; margin-bottom: 4px;">Notes / Remarks</label>
+                    {{ profile_form.notes }}
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #e2e8f0; padding-top: 14px;">
+                <button type="button" onclick="document.getElementById('edit-profile-modal').style.display='none';" class="outline-button sm">Cancel</button>
+                <button type="submit" class="dark-button sm">Save Profile</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const docTypeSelect = document.getElementById('id_document_type');
+    const debitInput = document.getElementById('id_debit');
+    const creditInput = document.getElementById('id_credit');
+
+    if (debitInput && creditInput && docTypeSelect) {
+        debitInput.addEventListener('input', function() {
+            if (docTypeSelect.value !== 'Adjustment' && parseFloat(this.value) > 0) {
+                creditInput.value = '0.00';
+            }
+        });
+        creditInput.addEventListener('input', function() {
+            if (docTypeSelect.value !== 'Adjustment' && parseFloat(this.value) > 0) {
+                debitInput.value = '0.00';
+            }
+        });
+    }
+</script>
+{% endblock %}

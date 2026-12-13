@@ -15,18 +15,280 @@
 
 {% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
 
+<!-- Top Modern Inventory KPI Cards -->
+<section class="metric-grid" style="margin-bottom: 20px;">
+    <article class="metric-card metric-primary">
+        <span>Total Godown Stock Value</span>
+        <strong>৳{{ total_stock_value|floatformat:2 }}</strong>
+        <small>Valued at current Product Setup unit rate</small>
+    </article>
+    <article class="metric-card">
+        <span>In-Stock Products</span>
+        <strong>{{ in_stock_count }} <span style="font-size: 14px; font-weight: normal; color: var(--app-muted);">/ {{ total_products_count }}</span></strong>
+        <small>{{ out_of_stock_count }} product{{ out_of_stock_count|pluralize }} out of stock</small>
+    </article>
+    <article class="metric-card">
+        <span>Total Inventory Stock</span>
+        <strong>{{ total_cartons }} CTN{% if total_loose_pcs %} {{ total_loose_pcs }} PCS{% endif %}</strong>
+        <small>{{ total_pieces|floatformat:0 }} Total Physical Pieces</small>
+    </article>
+    <article class="metric-card">
+        <span>Active Categories</span>
+        <strong>{{ categories|length }}</strong>
+        <small>Product categories in active group</small>
+    </article>
+</section>
+
 <form class="report-filter godown-filter" method="get">
-    <label>Search product<input name="q" value="{{ query }}" placeholder="Product name"></label>
+    <label>Search product<input name="q" value="{{ query }}" placeholder="Product name or code"></label>
     <label>Category<select name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category }}"{% if category_filter == category %} selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
     <button class="outline-button" type="submit">Apply filters</button>
 </form>
 
 {% for category, rows in grouped_rows %}
 <section class="table-panel godown-category">
-    <div class="section-heading"><div><p class="page-kicker">Category</p><h2>{{ category }}</h2></div><span>{{ rows|length }} active product{{ rows|length|pluralize }}</span></div>
-    <div class="table-scroll"><table class="data-table godown-table"><thead><tr><th>Product</th><th>1 CTN</th><th>Current Stock</th><th>Status</th><th>History</th></tr></thead><tbody>{% for row in rows %}<tr><td><strong>{{ row.product.name }}</strong></td><td>{{ row.product.pieces_per_ctn }} PCS</td><td><strong>{{ row.current_stock }}</strong></td><td><span class="status-pill {% if row.status == 'Out of stock' %}pending{% elif row.status == 'Stock deficit' %}inactive{% endif %}">{{ row.status|upper }}</span></td><td><a class="outline-button" href="{% url 'godown-stock-history-product' row.product.id %}">View challans</a></td></tr>{% endfor %}</tbody></table></div>
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">Category</p>
+            <h2>{{ category }}</h2>
+        </div>
+        <div style="text-align: right;">
+            <span style="display: block; font-size: 12px; color: var(--app-muted);">{{ rows|length }} active product{{ rows|length|pluralize }}</span>
+            <span style="display: block; font-size: 13px; font-weight: 600; color: var(--ink-strong);">Category Value: <strong>৳{{ category.total_value|floatformat:2 }}</strong></span>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table godown-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>1 CTN</th>
+                    <th style="text-align: right;">Unit Price</th>
+                    <th>Current Stock</th>
+                    <th style="text-align: right;">Stock Value</th>
+                    <th>Status</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>
+                        {% if row.product.code %}<span class="product-code-pill" style="margin-right: 6px;">{{ row.product.code }}</span>{% endif %}
+                        <strong>{{ row.product.name }}</strong>
+                    </td>
+                    <td>{{ row.product.pieces_per_ctn }} PCS</td>
+                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                        <strong>৳{{ row.unit_price|floatformat:2 }}</strong>
+                        <small style="display: block; color: var(--app-muted); font-size: 11px;">/ {{ row.unit_label }}</small>
+                    </td>
+                    <td><strong>{{ row.current_stock }}</strong></td>
+                    <td style="text-align: right; font-variant-numeric: tabular-nums;">
+                        {% if row.stock_value > 0 %}
+                            <strong style="color: #1e3a8a;">৳{{ row.stock_value|floatformat:2 }}</strong>
+                        {% else %}
+                            <span style="color: var(--app-muted);">৳0.00</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="status-pill {% if row.status == 'Out of stock' %}pending{% elif row.status == 'Stock deficit' %}inactive{% else %}active{% endif %}">
+                            {{ row.status|upper }}
+                        </span>
+                    </td>
+                    <td style="text-align: center;">
+                        <a class="action-btn action-btn-neutral" href="{% url 'godown-stock-history-product' row.product.id %}">View Challans</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </section>
 {% empty %}
 <section class="table-panel"><p class="empty-state">No active products match these filters. Add or reactivate products in Product Setup.</p></section>
 {% endfor %}
+
+<!-- Danger Zone: Reset Stock -->
+<section class="danger-zone-card">
+    <div class="danger-zone-info">
+        <h4>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Danger Zone &bull; Reset All Godown Stock</span>
+        </h4>
+        <p>Set all product inventory quantities in the active group to zero. Historical receipts and sales remain intact. Requires typed confirmation.</p>
+    </div>
+    <button type="button" class="danger-button reset-stock-trigger" id="reset-stock-btn" title="Set all product godown stock quantities to zero.">
+        <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"></path>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            <line x1="10" y1="11" x2="10" y2="17"></line>
+            <line x1="14" y1="11" x2="14" y2="17"></line>
+        </svg>
+        <span>Reset All Stock</span>
+    </button>
+</section>
+
+<dialog id="reset-stock-dialog" class="stock-dialog" aria-labelledby="reset-stock-title" aria-describedby="reset-stock-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="reset-stock-title" class="stock-dialog-title">Reset All Godown Stock?</h2>
+        </div>
+        <p id="reset-stock-desc" class="stock-dialog-message">
+            This action will set all godown stock quantities in the currently selected group to ZERO. Historical sales, challans, and product records must remain unchanged.
+        </p>
+        <form method="post" action="{% url 'godown-reset-stock' %}" id="reset-stock-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="reset-confirm-input" class="stock-dialog-input-label">To confirm this action, type YES in the box below.</label>
+                <input
+                    type="text"
+                    id="reset-confirm-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="reset-dialog-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button stock-dialog-confirm" id="reset-dialog-confirm" disabled>
+                    <span class="btn-text">Reset All Stock</span>
+                    <span class="btn-spinner" hidden aria-hidden="true"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const triggerBtn = document.getElementById("reset-stock-btn");
+    const dialog = document.getElementById("reset-stock-dialog");
+    const cancelBtn = document.getElementById("reset-dialog-cancel");
+    const confirmBtn = document.getElementById("reset-dialog-confirm");
+    const confirmInput = document.getElementById("reset-confirm-input");
+    const form = document.getElementById("reset-stock-form");
+
+    if (!triggerBtn || !dialog || !cancelBtn || !confirmBtn || !form || !confirmInput) {
+        return;
+    }
+
+    const updateConfirmState = () => {
+        const isConfirmed = confirmInput.value.trim() === "YES";
+        confirmBtn.disabled = !isConfirmed;
+    };
+
+    const resetDialogState = () => {
+        confirmInput.value = "";
+        confirmBtn.disabled = true;
+    };
+
+    const openDialog = () => {
+        resetDialogState();
+        if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute("open", "");
+        }
+        setTimeout(() => {
+            confirmInput.focus();
+        }, 50);
+    };
+
+    const closeDialog = () => {
+        if (typeof dialog.close === "function") {
+            dialog.close();
+        } else {
+            dialog.removeAttribute("open");
+        }
+        resetDialogState();
+    };
+
+    triggerBtn.addEventListener("click", openDialog);
+    cancelBtn.addEventListener("click", closeDialog);
+
+    confirmInput.addEventListener("input", updateConfirmState);
+    confirmInput.addEventListener("keyup", updateConfirmState);
+    confirmInput.addEventListener("change", updateConfirmState);
+
+    // Cancel on Escape key or native dialog close event
+    dialog.addEventListener("close", resetDialogState);
+    dialog.addEventListener("cancel", () => {
+        resetDialogState();
+    });
+
+    // Clicking outside the dialog content closes it without submitting
+    dialog.addEventListener("click", (event) => {
+        const rect = dialog.getBoundingClientRect();
+        const isInDialog = (
+            rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+            rect.left <= event.clientX && event.clientX <= rect.left + rect.width
+        );
+        if (!isInDialog) {
+            closeDialog();
+        }
+    });
+
+    let isSubmitting = false;
+    form.addEventListener("submit", (e) => {
+        if (confirmInput.value.trim() !== "YES") {
+            e.preventDefault();
+            confirmBtn.disabled = true;
+            return false;
+        }
+        if (isSubmitting) {
+            e.preventDefault();
+            return false;
+        }
+        isSubmitting = true;
+        confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+        confirmInput.disabled = true;
+        const btnText = confirmBtn.querySelector(".btn-text");
+        if (btnText) {
+            btnText.textContent = "Resetting stock...";
+        }
+        const spinner = confirmBtn.querySelector(".btn-spinner");
+        if (spinner) {
+            spinner.hidden = false;
+        }
+    });
+})();
+</script>
+
+<script>
+(() => {
+    const searchInput = document.querySelector('.godown-filter input[name="q"]');
+    const sections = document.querySelectorAll('.godown-category');
+    if (!searchInput || !sections.length) return;
+
+    searchInput.addEventListener('input', () => {
+        const query = searchInput.value.trim().toLowerCase();
+        sections.forEach(sec => {
+            const rows = sec.querySelectorAll('tbody tr');
+            let visibleCount = 0;
+            rows.forEach(tr => {
+                const text = tr.textContent.toLowerCase();
+                const show = text.includes(query);
+                tr.style.display = show ? '' : 'none';
+                if (show) visibleCount++;
+            });
+            sec.style.display = (visibleCount > 0 || !query) ? '' : 'none';
+        });
+    });
+})();
+</script>
 {% endblock %}

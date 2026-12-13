@@ -1,34 +1,245 @@
-﻿{% extends "base_app.html" %}
+{% extends "base_app.html" %}
 {% block title %}Product Setup | AAFIA ENTERPRISE{% endblock %}
 {% block content %}
 <div class="product-setup-view">
 	<header class="app-header product-setup-header">
 		<div><p class="page-kicker">Product &amp; pricing</p><h1>Product Setup</h1><p class="setup-subtitle">Manage products, pricing and availability.</p></div>
-		<div class="setup-header-actions"><a class="outline-button" href="{% url 'daily-sales-page' %}">Open daily sales &#8594;</a><a class="dark-button" href="#product-form">+ Add product</a></div>
+		<div class="setup-header-actions">
+			<a class="outline-button" href="{% url 'category-management' %}">Manage Categories</a>
+			<a class="dark-button" href="#product-form">+ Add Product</a>
+		</div>
 	</header>
 	{% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
 	{% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+
 	<section class="setup-card" id="product-form">
 		<div class="setup-card-heading"><div><p class="page-kicker">{% if editing %}Update record{% else %}New record{% endif %}</p><h2>{% if editing %}Edit product{% else %}Add product{% endif %}</h2></div><span>Workbook-confirmed fields</span></div>
-		<form method="post" class="product-form">{% csrf_token %}{% if editing %}<input type="hidden" name="product_id" value="{{ editing.id }}">{% endif %}
-			<fieldset><legend>Product information</legend><div class="product-form-grid product-info-grid"><label>Category<div class="category-select-row"><select name="category" required><option value="">Select category</option>{% for category in active_categories %}<option value="{{ category.id }}"{% if editing.category_id == category.id %} selected{% endif %}>{{ category.name }}</option>{% endfor %}</select><a class="outline-button" href="{% url 'category-management' %}">Manage Categories</a></div></label><label>Product name<input name="name" value="{{ editing.name|default:'' }}" placeholder="Enter product name" required></label><label>Unit<input name="unit" value="{{ editing.unit|default:'unit' }}" placeholder="single, pcs, dozen, pkt, box" required></label><label>Units per CTN<input name="ctn_size" type="number" min="1" step="1" value="{{ editing.ctn_size|default:1 }}" required></label></div></fieldset>
-			<fieldset><legend>Pricing</legend><div class="product-form-grid"><label>Dealer price<input name="dealer_price" type="number" min="0" step="0.01" value="{{ editing.dealer_price|default:0 }}" placeholder="0.00" required></label><label>Trade price<input name="trade_price" type="number" min="0" step="0.01" value="{{ editing.trade_price|default:0 }}" placeholder="0.00" required></label><label>Sale price<input name="selling_price" type="number" min="0" step="0.01" value="{{ editing.selling_price|default:0 }}" placeholder="0.00" required></label><label>Reference dealer price<input name="reference_dealer_price" type="number" min="0" step="0.01" value="{{ editing.reference_dealer_price|default:0 }}" placeholder="0.00"></label><label>5% add / markup<input name="markup_price" type="number" min="0" step="0.01" value="{{ editing.markup_price|default:0 }}" placeholder="0.00"></label></div></fieldset>
-			<fieldset><legend>Other</legend><div class="product-form-grid product-other-grid"><label>FOC<input name="foc" type="number" min="0" step="0.01" value="{{ editing.foc|default:0 }}" placeholder="0.00"></label></div></fieldset>
+		<form method="post" class="product-form" action="{% if editing %}{% url 'product-edit' editing.id %}{% else %}{% url 'product-setup' %}{% endif %}">{% csrf_token %}{% if editing %}<input type="hidden" name="product_id" value="{{ editing.id }}">{% endif %}
+			<fieldset><legend>Product information</legend><div class="product-form-grid product-info-grid"><label>Product Code<input name="code" value="{% if editing %}{{ editing.code|default:'' }}{% else %}{{ suggested_code|default:'' }}{% endif %}" placeholder="e.g. 101" maxlength="20" required></label><label>Category<select name="category" id="form-category-select" required><option value="">Select category</option>{% for category in active_categories %}<option value="{{ category.id }}" data-is-dairy="{{ category.is_dairy|yesno:'1,0' }}" data-profit-pct="{{ category.profit_percentage }}"{% if editing.category_id == category.id %} selected{% endif %}>{{ category.name }} ({{ category.line_type_display }} - {{ category.profit_percentage_display }})</option>{% endfor %}{% if editing.category and not editing.category.active %}<option value="{{ editing.category.id }}" data-is-dairy="{{ editing.category.is_dairy|yesno:'1,0' }}" data-profit-pct="{{ editing.category.profit_percentage }}" selected>{{ editing.category.name }} (Inactive)</option>{% endif %}</select></label><label>Product name<input name="name" value="{{ editing.name|default:'' }}" placeholder="Enter product name" required></label><label>Product Line / Type<select name="is_dairy" id="form-is-dairy"><option value="0"{% if editing and not editing.is_dairy %} selected{% endif %}>Non-Dairy</option><option value="1"{% if editing and editing.is_dairy %} selected{% endif %}>Dairy</option></select></label><label>Unit<select name="unit" required><option value="PCS"{% if editing and not editing.is_ctn_unit or not editing and default_unit == "PCS" %} selected{% endif %}>PCS</option><option value="CTN"{% if editing and editing.is_ctn_unit or not editing and default_unit == "CTN" %} selected{% endif %}>CTN</option></select></label><label>Units per CTN<input name="ctn_size" type="number" min="1" step="1" value="{{ editing.ctn_size|default:1 }}" required></label></div></fieldset>
+			<fieldset><legend>Pricing</legend><div class="product-form-grid product-pricing-grid"><label>Dealer price<input name="dealer_price" id="form-dealer-price" type="number" min="0" step="0.01" value="{{ editing.dealer_price|default:0 }}" placeholder="0.00" required></label><label>Sale price<input name="selling_price" id="form-selling-price" type="number" min="0" step="0.01" value="{{ editing.selling_price|default:0 }}" placeholder="0.00" required></label><label>Product Profit (%)<input name="product_lab" id="form-product-profit" type="number" min="0" max="100" step="any" value="{% if editing %}{{ editing.profit_percentage }}{% else %}{{ default_profit_pct }}{% endif %}" placeholder="e.g. 5.0" required></label></div></fieldset>
 			<div class="product-form-actions"><button class="dark-button" type="submit">{% if editing %}Save changes{% else %}Add product{% endif %}</button>{% if editing %}<a class="outline-button" href="{% url 'product-setup' %}">Cancel</a>{% endif %}</div>
 		</form>
 	</section>
-	<section class="setup-card catalog-card"><div class="catalog-toolbar"><div><p class="page-kicker">Current catalog</p><h2>Products</h2></div><form class="catalog-filters" method="get"><label class="search-field"><span>Search product</span><input name="q" value="{{ query }}" placeholder="Name or category"></label><label><span>Category</span><select name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category }}"{% if category == category_filter %} selected{% endif %}>{{ category }}</option>{% endfor %}</select></label><label><span>Status</span><select name="status"><option value="">All statuses</option><option value="active"{% if status_filter == 'active' %} selected{% endif %}>Active</option><option value="inactive"{% if status_filter == 'inactive' %} selected{% endif %}>Inactive</option></select></label><button class="outline-button" type="submit">Filter</button></form></div>
-		<div class="table-scroll"><table class="data-table product-table"><thead><tr><th>Category</th><th>Product</th><th>Pieces per CTN</th><th>Dealer price</th><th>Trade price</th><th>Sale price</th><th>FOC</th><th>Status</th><th>Actions</th></tr></thead><tbody>{% for product in products %}<tr><td>{{ product.category.name }}</td><td><strong><a href="{% url 'product-history' product.id %}">{{ product.name }}</a></strong></td><td>{{ product.ctn_size }}</td><td>{{ product.dealer_price|floatformat:2 }}</td><td>{{ product.trade_price|floatformat:2 }}</td><td>{{ product.selling_price|floatformat:2 }}</td><td>{{ product.foc|floatformat:2 }}</td><td><span class="status-pill {% if not product.active %}inactive{% endif %}">{% if product.active %}ACTIVE{% else %}INACTIVE{% endif %}</span></td><td class="product-actions">
-<a href="{% url 'product-edit' product.id %}">Edit</a>
-<form method="post" onsubmit="return confirm('Are you sure you want to delete this product?');">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="product_id" value="{{ product.id }}"><button type="submit">Delete</button></form>
+	<section class="setup-card catalog-card"><div class="catalog-toolbar"><div><p class="page-kicker">Current catalog</p><h2>Products</h2></div><form class="catalog-filters" method="get"><label class="search-field"><span>Search product</span><input name="q" value="{{ query }}" placeholder="Name, code or category"></label><label><span>Category</span><select name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category }}"{% if category == category_filter %} selected{% endif %}>{{ category }}</option>{% endfor %}</select></label><label><span>Status</span><select name="status"><option value="">All statuses</option><option value="active"{% if status_filter == 'active' %} selected{% endif %}>Active</option><option value="inactive"{% if status_filter == 'inactive' %} selected{% endif %}>Inactive</option></select></label><button class="outline-button" type="submit">Filter</button></form></div>
+		<div class="table-scroll"><table class="data-table product-table"><thead><tr><th style="width: 75px;">Code</th><th>Category</th><th>Product</th><th>Unit</th><th>Pieces per CTN</th><th>Dealer price</th><th>Sale price</th><th>Profit %</th><th>Status</th><th>Actions</th></tr></thead><tbody>{% for product in products %}<tr><td><span class="product-code-pill">{{ product.code|default:"-" }}</span></td><td>{{ product.category.name }}<br><span class="product-type-badge {% if product.is_dairy %}dairy{% else %}nondairy{% endif %}">{{ product.product_type_display }}</span></td><td><strong><a href="{% url 'product-history' product.id %}">{{ product.name }}</a></strong></td><td><span class="status-pill {% if product.is_ctn_unit %}pending{% else %}active{% endif %}">{{ product.unit_display }}</span></td><td>{{ product.ctn_size }}</td><td>{{ product.dealer_price|floatformat:2 }}</td><td>{{ product.selling_price|floatformat:2 }}</td><td><span class="profit-pct-badge {% if product.profit_percentage == 2.5 %}pct-2-5{% elif product.profit_percentage == 5.0 %}pct-5{% else %}pct-6{% endif %}">{{ product.profit_percentage_display }}</span><span class="profit-sub-amount">+৳{{ product.calculated_profit_amount|floatformat:2 }}/{{ product.unit_display }}</span></td><td><span class="status-pill {% if not product.active %}inactive{% endif %}">{% if product.active %}ACTIVE{% else %}INACTIVE{% endif %}</span></td><td class="product-actions">
+<div class="action-btn-group">
+<a href="{% url 'product-edit' product.id %}" class="action-btn action-btn-neutral">Edit</a>
 {% if product.active %}
-<form method="post" onsubmit="return confirm('Are you sure you want to deactivate this product?');">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="product_id" value="{{ product.id }}"><button type="submit">Deactivate</button></form>
+<form method="post" action="{% url 'product-setup' %}" onsubmit="return confirm('Are you sure you want to deactivate this product?');" style="display:inline; margin:0;">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="product_id" value="{{ product.id }}"><button type="submit" class="action-btn action-btn-neutral">Deactivate</button></form>
 {% else %}
-<form method="post" onsubmit="return confirm('Are you sure you want to reactivate this product?');">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="product_id" value="{{ product.id }}"><button type="submit">Reactivate</button></form>
+<form method="post" action="{% url 'product-setup' %}" onsubmit="return confirm('Are you sure you want to reactivate this product?');" style="display:inline; margin:0;">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="product_id" value="{{ product.id }}"><button type="submit" class="action-btn action-btn-neutral">Reactivate</button></form>
 {% endif %}
-</td></tr>{% empty %}<tr><td colspan="9" class="empty-state">No products match these filters.</td></tr>{% endfor %}</tbody></table></div>
+<form method="post" action="{% url 'product-setup' %}" onsubmit="return confirm('Are you sure you want to delete this product?');" style="display:inline; margin:0;">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="product_id" value="{{ product.id }}"><button type="submit" class="action-btn action-btn-danger">Delete</button></form>
+</div>
+</td></tr>{% empty %}<tr><td colspan="10" class="empty-state">No products match these filters.</td></tr>{% endfor %}</tbody></table></div>
 		{% if page_obj and page_obj.paginator.num_pages > 1 %}<nav class="product-pagination" aria-label="Product pages">{% if page_obj.has_previous %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
 	</section>
 	{% if history %}<section class="setup-card"><div class="catalog-toolbar"><div><p class="page-kicker">Audit trail</p><h2>Price history</h2></div><span>{{ editing.name }}</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Changed</th><th>Price type</th><th>Old price</th><th>New price</th></tr></thead><tbody>{% for change in history %}<tr><td>{{ change.effective_at|date:'d M Y H:i' }}</td><td>{{ change.get_price_type_display }}</td><td>{{ change.old_price|floatformat:2 }}</td><td>{{ change.new_price|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+
+	<!-- Danger Zone: Reset Catalog -->
+	<section class="danger-zone-card">
+		<div class="danger-zone-info">
+			<h4>
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+					<line x1="12" y1="9" x2="12" y2="13"></line>
+					<line x1="12" y1="17" x2="12.01" y2="17"></line>
+				</svg>
+				<span>Danger Zone &bull; Reset Master Catalog</span>
+			</h4>
+			<p>Permanently remove all product records and pricing history in the active business group ({{ current_group.name }}). Requires typed confirmation.</p>
+		</div>
+		<button type="button" class="danger-button reset-trigger-btn" id="reset-products-btn" title="Clear all products in this group">
+			<svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M3 6h18"></path>
+				<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+				<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+				<line x1="10" y1="11" x2="10" y2="17"></line>
+				<line x1="14" y1="11" x2="14" y2="17"></line>
+			</svg>
+			<span>Reset All Products</span>
+		</button>
+	</section>
 </div>
+
+<dialog id="reset-products-dialog" class="stock-dialog" aria-labelledby="reset-products-title" aria-describedby="reset-products-desc">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="reset-products-title" class="stock-dialog-title">Reset All Products?</h2>
+        </div>
+        <p id="reset-products-desc" class="stock-dialog-message">
+            This action will permanently remove all product records and pricing history in the currently active business group. Historical sales and challans will retain their recorded name snapshots.
+        </p>
+        <form method="post" action="{% url 'product-reset' %}" id="reset-products-form" class="stock-dialog-form">
+            {% csrf_token %}
+            <div class="stock-dialog-input-group">
+                <label for="reset-products-input" class="stock-dialog-input-label">To confirm this action, type YES in the box below.</label>
+                <input
+                    type="text"
+                    id="reset-products-input"
+                    name="confirm_phrase"
+                    class="stock-dialog-input"
+                    placeholder="Type YES to confirm"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+            </div>
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button stock-dialog-cancel" id="reset-products-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button stock-dialog-confirm" id="reset-products-confirm" disabled>
+                    <span class="btn-text">Reset All Products</span>
+                    <span class="btn-spinner" hidden aria-hidden="true"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const triggerBtn = document.getElementById("reset-products-btn");
+    const dialog = document.getElementById("reset-products-dialog");
+    const cancelBtn = document.getElementById("reset-products-cancel");
+    const confirmBtn = document.getElementById("reset-products-confirm");
+    const confirmInput = document.getElementById("reset-products-input");
+    const form = document.getElementById("reset-products-form");
+
+    if (!triggerBtn || !dialog || !cancelBtn || !confirmBtn || !form || !confirmInput) return;
+
+    const updateConfirmState = () => {
+        confirmBtn.disabled = confirmInput.value.trim() !== "YES";
+    };
+
+    triggerBtn.addEventListener("click", () => {
+        confirmInput.value = "";
+        updateConfirmState();
+        dialog.showModal();
+        confirmInput.focus();
+    });
+
+    cancelBtn.addEventListener("click", () => {
+        dialog.close();
+    });
+
+    confirmInput.addEventListener("input", updateConfirmState);
+
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+})();
+</script>
+
+<script>
+(() => {
+    const searchInput = document.querySelector('.catalog-filters input[name="q"]');
+    const table = document.querySelector('.product-table tbody');
+    if (!searchInput || !table) return;
+
+    searchInput.addEventListener('input', () => {
+        const query = searchInput.value.trim().toLowerCase();
+        const rows = table.querySelectorAll('tr');
+        rows.forEach(row => {
+            if (row.querySelector('.empty-state')) return;
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(query) ? '' : 'none';
+        });
+    });
+})();
+</script>
+<script>
+(() => {
+    const groupName = "{{ current_group.name|default:'' }}".toLowerCase();
+    const categorySelect = document.querySelector('select[name="category"]');
+    const dealerPriceInput = document.getElementById('form-dealer-price');
+    const markupPriceInput = document.getElementById('form-markup-price');
+    const productLabInput = document.getElementById('form-product-profit') || document.getElementById('form-product-lab');
+    const isDairySelect = document.getElementById('form-is-dairy');
+    const profitPctIndicator = document.getElementById('profit-pct-indicator');
+    const productNameInput = document.querySelector('input[name="name"]');
+
+    function determineProfitPct() {
+        const catText = categorySelect ? (categorySelect.options[categorySelect.selectedIndex]?.text || "").toLowerCase() : "";
+        const prodName = productNameInput ? productNameInput.value.toLowerCase() : "";
+        const isDairy = isDairySelect ? (isDairySelect.value === "1") : catText.includes("dairy");
+
+        if (groupName.includes("new zealand") || groupName.includes("nzd")) {
+            return isDairy ? 2.5 : 5.0;
+        } else if (groupName.includes("gold")) {
+            return 6.0;
+        } else if (groupName.includes("bd")) {
+            if (catText.includes("crack") || catText.includes("chip") || prodName.includes("chip") || prodName.includes("potato") || prodName.includes("crekar")) {
+                return 5.0;
+            }
+            return 6.0;
+        }
+        return 5.0;
+    }
+
+    function calculateMarkup() {
+        const dp = parseFloat(dealerPriceInput?.value || 0);
+        const labPct = parseFloat(productLabInput?.value || 0);
+        if (profitPctIndicator) {
+            profitPctIndicator.textContent = `${labPct}%`;
+        }
+        if (dp > 0 && markupPriceInput) {
+            const calculatedMarkup = (dp * (1 + labPct / 100)).toFixed(2);
+            markupPriceInput.value = calculatedMarkup;
+        }
+    }
+
+    function onCategoryOrNameChange() {
+        const selectedOpt = categorySelect ? categorySelect.options[categorySelect.selectedIndex] : null;
+        if (selectedOpt && selectedOpt.value) {
+            const catIsDairy = selectedOpt.dataset.isDairy;
+            const catProfit = selectedOpt.dataset.profitPct;
+            if (isDairySelect && catIsDairy !== undefined) {
+                isDairySelect.value = catIsDairy;
+            }
+            if (productLabInput && (!productLabInput.dataset.manualOverride || productLabInput.dataset.manualOverride === "false")) {
+                if (catProfit) {
+                    productLabInput.value = parseFloat(catProfit).toFixed(1);
+                }
+            }
+        } else {
+            const catText = categorySelect ? (categorySelect.options[categorySelect.selectedIndex]?.text || "").toLowerCase() : "";
+            if (isDairySelect && (groupName.includes("new zealand") || groupName.includes("nzd"))) {
+                isDairySelect.value = catText.includes("dairy") ? "1" : "0";
+            }
+            const defaultPct = determineProfitPct();
+            if (productLabInput && (!productLabInput.dataset.manualOverride || productLabInput.dataset.manualOverride === "false")) {
+                productLabInput.value = defaultPct;
+            }
+        }
+        calculateMarkup();
+    }
+
+    if (categorySelect) categorySelect.addEventListener('change', () => {
+        if (productLabInput) productLabInput.dataset.manualOverride = "false";
+        onCategoryOrNameChange();
+    });
+    if (isDairySelect) isDairySelect.addEventListener('change', () => {
+        if (productLabInput) productLabInput.dataset.manualOverride = "false";
+        const defaultPct = determineProfitPct();
+        if (productLabInput) productLabInput.value = defaultPct;
+        calculateMarkup();
+    });
+    if (productNameInput) productNameInput.addEventListener('input', onCategoryOrNameChange);
+    if (dealerPriceInput) dealerPriceInput.addEventListener('input', calculateMarkup);
+    if (productLabInput) {
+        productLabInput.addEventListener('input', () => {
+            productLabInput.dataset.manualOverride = "true";
+            calculateMarkup();
+        });
+    }
+})();
+</script>
 {% endblock %}

@@ -1,7 +1,161 @@
 {% extends "base_app.html" %}
 {% block title %}Pending Daily Sales | AAFIA ENTERPRISE{% endblock %}
 {% block content %}
-<header class="app-header"><div><p class="page-kicker">Daily sales workflow</p><h1>Pending Sales</h1><p class="setup-subtitle">Unfinished daily sheets for the selected date.</p></div><div class="setup-header-actions"><a class="dark-button" href="{% url 'daily-sales-page' %}">+ New Daily Sales</a><a class="outline-button" href="{% url 'daily-summary-page' %}">Monthly Summary &#8594;</a></div></header>
-<form class="report-filter" method="get"><label>Date<input name="date" type="date" value="{{ selected_date|date:'Y-m-d' }}"></label><button class="outline-button" type="submit">View pending</button></form>
-<section class="table-panel"><div class="section-heading"><div><h2>Pending Sales</h2><span>Open a saved morning sheet to complete its evening details.</span></div><span>{{ selected_date|date:'d M Y' }}</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Date</th><th>Invoice</th><th>Route</th><th>Day</th><th>Items</th><th>Status</th><th>Last updated</th><th>Action</th></tr></thead><tbody>{% for sale in pending_transactions %}<tr><td>{{ sale.date|date:'d M Y' }}</td><td><strong>{{ sale.invoice_number }}</strong></td><td>{{ sale.route_display }}</td><td>{{ sale.route_day|default:sale.date|date:'l' }}</td><td>{{ sale.item_count }}</td><td><span class="status-pill pending">{{ sale.get_status_display|upper }}</span></td><td>{{ sale.updated_at|date:'d M Y, H:i' }}</td><td><a class="outline-button" href="{% url 'sales-edit' sale.id %}">Open</a></td></tr>{% empty %}<tr><td colspan="8" class="empty-state">No pending Daily Sales sheets for this date.</td></tr>{% endfor %}</tbody></table></div></section>
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Daily sales workflow</p>
+        <h1>Pending Sales</h1>
+        <p class="setup-subtitle">Unfinished daily sheets for the selected date.</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'daily-summary-date' selected_date|date:'Y-m-d' %}">Day Summary &rarr;</a>
+        <a class="dark-button" href="{% url 'daily-sales-page' %}?date={{ selected_date|date:'Y-m-d' }}">+ New Daily Sales</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<form class="report-filter" method="get">
+    <label>Date<input name="date" type="date" value="{{ selected_date|date:'Y-m-d' }}"></label>
+    <button class="outline-button" type="submit">View pending</button>
+</form>
+
+<section class="table-panel">
+    <div class="section-heading">
+        <div>
+            <h2>Pending Sales</h2>
+            <span>Open a saved morning sheet to complete its evening details, or delete if cancelled.</span>
+        </div>
+        <span>{{ selected_date|date:'d M Y' }}</span>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Invoice</th>
+                    <th>Route</th>
+                    <th>Day</th>
+                    <th>Items</th>
+                    <th style="text-align: right;">Total Sales (Tk)</th>
+                    <th style="text-align: right;">Total Profit (Tk)</th>
+                    <th>Status</th>
+                    <th>Last updated</th>
+                    <th style="min-width: 140px; text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sale in pending_transactions %}
+                <tr>
+                    <td>{{ sale.date|date:'d M Y' }}</td>
+                    <td>
+                        {% if sale.reconciliation and sale.reconciliation.shortage > 0.001 %}
+                            <a href="{% url 'sales-edit' sale.id %}" class="invoice-link-badge invoice-badge-red" title="Shortage: {{ sale.reconciliation.shortage|floatformat:2 }} Tk">
+                                <span class="invoice-dot dot-red"></span>
+                                <strong>{{ sale.invoice_number }}</strong>
+                            </a>
+                        {% elif sale.reconciliation and sale.reconciliation.shortage < -0.001 %}
+                            <a href="{% url 'sales-edit' sale.id %}" class="invoice-link-badge invoice-badge-green" title="Surplus: +{{ sale.reconciliation.shortage|stringformat:'.2f'|slice:'1:' }} Tk">
+                                <span class="invoice-dot dot-green"></span>
+                                <strong>{{ sale.invoice_number }}</strong>
+                            </a>
+                        {% else %}
+                            <a href="{% url 'sales-edit' sale.id %}" class="invoice-link-badge invoice-badge-neutral">
+                                <strong>{{ sale.invoice_number }}</strong>
+                            </a>
+                        {% endif %}
+                    </td>
+                    <td>{{ sale.route_display }}</td>
+                    <td>{{ sale.day_name }}</td>
+                    <td>{{ sale.item_count }}</td>
+                    <td style="text-align: right; font-weight: 600;">৳ {{ sale.sale_total|floatformat:2 }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #059669;">+৳ {{ sale.total_profit|floatformat:2 }}</td>
+                    <td><span class="status-pill pending">{{ sale.get_status_display|upper }}</span></td>
+                    <td>{{ sale.updated_at|date:'d M Y, H:i' }}</td>
+                    <td style="text-align: center;">
+                        <div class="pending-actions-wrap">
+                            <a class="outline-button open-pending-btn" href="{% url 'sales-edit' sale.id %}">Open</a>
+                            <button type="button" class="danger-button delete-pending-trigger" data-sale-id="{{ sale.id }}" data-invoice="{{ sale.invoice_number }}">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="empty-state">
+                        No pending Daily Sales sheets for this date.
+                        {% if finalized_count %}
+                        <div style="margin-top: 6px; color: #047857; font-weight: 600;">
+                            &check; {{ finalized_count }} finalized invoice(s) exist for this date.
+                            <a href="{% url 'daily-summary-date' selected_date|date:'Y-m-d' %}" style="color: #047857; text-decoration: underline; margin-left: 6px;">View in Day Summary &rarr;</a>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<dialog id="delete-pending-dialog" class="stock-dialog" aria-labelledby="delete-pending-title">
+    <div class="stock-dialog-content">
+        <div class="stock-dialog-header">
+            <div class="stock-dialog-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                    <line x1="10" y1="11" x2="10" y2="17"></line>
+                    <line x1="14" y1="11" x2="14" y2="17"></line>
+                </svg>
+            </div>
+            <h2 id="delete-pending-title" class="stock-dialog-title">Delete Pending Sheet?</h2>
+        </div>
+        <p class="stock-dialog-message">
+            Are you sure you want to permanently delete pending invoice <strong id="delete-invoice-display"></strong>? All loaded product rows and pending entries on this sheet will be removed.
+        </p>
+        <form method="post" id="delete-pending-form" action="">
+            {% csrf_token %}
+            <div class="stock-dialog-actions">
+                <button type="button" class="outline-button" id="delete-dialog-cancel">Cancel</button>
+                <button type="submit" class="danger-solid-button">Delete Sheet</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const dialog = document.getElementById('delete-pending-dialog');
+    const form = document.getElementById('delete-pending-form');
+    const invoiceDisplay = document.getElementById('delete-invoice-display');
+    const cancelBtn = document.getElementById('delete-dialog-cancel');
+
+    document.querySelectorAll('.delete-pending-trigger').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const saleId = btn.dataset.saleId;
+            const invoice = btn.dataset.invoice;
+            form.action = `/daily-sales/pending/${saleId}/delete/`;
+            if (invoiceDisplay) invoiceDisplay.textContent = invoice;
+            if (dialog && typeof dialog.showModal === 'function') {
+                dialog.showModal();
+            } else {
+                if (confirm(`Are you sure you want to delete pending invoice ${invoice}?`)) {
+                    form.submit();
+                }
+            }
+        });
+    });
+
+    if (cancelBtn && dialog) {
+        cancelBtn.addEventListener('click', () => dialog.close());
+    }
+})();
+</script>
 {% endblock %}

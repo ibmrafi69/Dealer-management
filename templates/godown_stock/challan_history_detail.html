@@ -7,13 +7,71 @@
         <h1>Challan {{ challan }}</h1>
         <p class="setup-subtitle">Received on {{ entry_date|date:'d M Y' }} · {{ product_count }} product{{ product_count|pluralize }} · {{ total_pieces }} PCS total.</p>
     </div>
-    <div class="setup-header-actions"><a class="outline-button" href="{% url 'godown-stock-history' %}">Back to Challan History</a><a class="dark-button" href="{% url 'godown-add-stock' %}">+ Add Stock</a></div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'godown-stock-history' %}">Back to Challan History</a>
+        <a class="dark-button" href="{% url 'godown-add-stock' %}">+ Add Stock</a>
+    </div>
 </header>
 
 {% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
 
 <section class="table-panel">
-    <div class="section-heading"><div><h2>Received products</h2><span>Quantities are preserved from the original stock receipt.</span></div><span>{{ total_pieces }} PCS total</span></div>
-    <div class="table-scroll"><table class="data-table godown-history-table"><thead><tr><th>Product</th><th>Received CTN</th><th>Received PCS</th><th>Total PCS</th></tr></thead><tbody>{% for receipt in receipts %}<tr><td><strong>{{ receipt.product_name_snapshot|default:receipt.product }}</strong></td><td>{{ receipt.received_ctn }} CTN</td><td>{{ receipt.received_pcs }} PCS</td><td><strong>{{ receipt.total_pieces }} PCS</strong></td></tr>{% endfor %}</tbody></table></div>
+    <div class="section-heading">
+        <div>
+            <h2>Received products</h2>
+            <span>Quantities are preserved from the original stock receipt.</span>
+        </div>
+        <span>{{ total_pieces }} PCS total</span>
+    </div>
+    <div class="table-scroll">
+        <table class="data-table godown-history-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Received CTN</th>
+                    <th>Received PCS</th>
+                    <th>Total PCS</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for receipt in receipts %}
+                <tr>
+                    <td><strong>{{ receipt.product_name_snapshot|default:receipt.product }}</strong></td>
+                    <td>{{ receipt.received_ctn }} CTN</td>
+                    <td>{{ receipt.received_pcs }} PCS</td>
+                    <td><strong>{{ receipt.total_pieces }} PCS</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Danger Zone: Delete Challan -->
+<section class="danger-zone-card">
+    <div class="danger-zone-info">
+        <h4>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span>Danger Zone &bull; Delete Challan</span>
+        </h4>
+        <p>Permanently delete Challan '{{ challan }}'. All received quantities will be removed and godown stock will be recalculated automatically.</p>
+    </div>
+    <form method="post" action="{% url 'godown-stock-challan-delete' receipt_id %}" onsubmit="return confirm('Are you sure you want to delete Challan \'{{ challan }}\'?\n\nAll received products in this challan will be removed and godown stock will be automatically recalculated.');">
+        {% csrf_token %}
+        <button type="submit" class="danger-button" title="Delete Challan {{ challan }}">
+            <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18"></path>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+            </svg>
+            <span>Delete Challan</span>
+        </button>
+    </form>
 </section>
 {% endblock %}

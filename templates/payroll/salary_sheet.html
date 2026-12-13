@@ -1,0 +1,196 @@
+{% extends "base_app.html" %}
+{% block title %}Monthly Salary Sheet ({{ current_month }}) | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">MONTHLY PAYROLL MATRIX</p>
+        <h1>Monthly Salary Sheet</h1>
+        <p class="dashboard-group-name">Universal Enterprise &bull; Month: {{ current_month }}</p>
+    </div>
+    <div class="setup-header-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <form method="post" action="{% url 'payroll:initialize-month' %}" style="display: inline;">
+            {% csrf_token %}
+            <input type="hidden" name="month" value="{{ current_month }}">
+            <button type="submit" class="secondary-button" title="Create or update monthly snapshot for all active staff" onclick="return confirm('Initialize salary sheets for all active staff for month {{ current_month }}?');">
+                ⚡ Initialize {{ current_month }}
+            </button>
+        </form>
+        <a class="dark-button" href="{% url 'payroll:payment-create' %}?month={{ current_month }}">+ Add Payment</a>
+        <a class="outline-button" href="{% url 'payroll:salary-sheet-excel' %}?month={{ current_month }}">📊 Export Excel</a>
+        <a class="outline-button" href="{% url 'payroll:salary-sheet-pdf' %}?month={{ current_month }}" target="_blank">📄 Export PDF</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<!-- Month & Filter Controls -->
+<form method="get" class="report-filter" style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+    <div style="flex: 1; min-width: 140px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Salary Month</label>
+        <select name="month" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            {% for m in available_months %}
+            <option value="{{ m }}" {% if m == current_month %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div style="flex: 2; min-width: 180px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Search Staff</label>
+        <input name="q" value="{{ query }}" placeholder="Staff name, employee code, phone..." class="form-input" style="width: 100%; padding: 6px 10px;">
+    </div>
+
+    <div style="flex: 1; min-width: 130px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Status</label>
+        <select name="status" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Statuses</option>
+            <option value="Unpaid" {% if status_filter == 'Unpaid' %}selected{% endif %}>Unpaid</option>
+            <option value="Partially Paid" {% if status_filter == 'Partially Paid' %}selected{% endif %}>Partially Paid</option>
+            <option value="Fully Paid" {% if status_filter == 'Fully Paid' %}selected{% endif %}>Fully Paid</option>
+        </select>
+    </div>
+
+    <div style="flex: 1; min-width: 140px;">
+        <label style="display: block; font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; margin-bottom: 4px;">Designation</label>
+        <select name="designation" class="form-select" onchange="this.form.submit()" style="width: 100%; padding: 6px 10px;">
+            <option value="all" {% if designation_filter == 'all' %}selected{% endif %}>All Roles</option>
+            {% for d in all_designations %}
+            <option value="{{ d }}" {% if designation_filter == d %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div>
+        <button type="submit" class="dark-button" style="padding: 7px 16px;">Filter</button>
+        <a href="{% url 'payroll:salary-sheet' %}?month={{ current_month }}" class="outline-button" style="padding: 7px 12px;">Reset</a>
+    </div>
+</form>
+
+<!-- Monthly Aggregates Summary Metric Cards -->
+<div class="metric-grid summary-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
+    <div class="metric-card">
+        <span>Staff Count</span>
+        <strong>{{ totals.total_employees }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Base Salary Expense</span>
+        <strong>৳{{ totals.total_base_expense|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Total Deductions</span>
+        <strong style="color: var(--danger, #da1e28);">৳{{ totals.total_deductions|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Net Payable (৳)</span>
+        <strong>৳{{ totals.total_net_payable|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card metric-primary">
+        <span>Total Paid (৳)</span>
+        <strong style="color: var(--success, #198038);">৳{{ totals.total_paid|floatformat:2 }}</strong>
+    </div>
+    <div class="metric-card">
+        <span>Outstanding Due (৳)</span>
+        <strong style="color: var(--danger, #da1e28);">৳{{ totals.total_remaining|floatformat:2 }}</strong>
+    </div>
+</div>
+
+<!-- Main Salary Sheet Matrix Table -->
+<div style="background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; overflow: hidden; margin-bottom: 24px;">
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+                <tr style="background: var(--surface-muted, #f1f3f5); text-align: left; color: var(--ink-muted); border-bottom: 1px solid var(--line, #e0e0e0);">
+                    <th style="padding: 10px 12px;">SL</th>
+                    <th style="padding: 10px 12px;">Staff Name & ID</th>
+                    <th style="padding: 10px 12px;">Designation</th>
+                    <th style="padding: 10px 12px; text-align: right;">Base (৳)</th>
+                    <th style="padding: 10px 12px; text-align: right;">Deductions (৳)</th>
+                    <th style="padding: 10px 12px; text-align: right;">Net Payable (৳)</th>
+                    <th style="padding: 10px 12px; text-align: right;">Paid (৳)</th>
+                    <th style="padding: 10px 12px; text-align: right;">Remaining (৳)</th>
+                    <th style="padding: 10px 12px; text-align: center;">Status</th>
+                    <th style="padding: 10px 12px; text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr style="border-bottom: 1px solid var(--line-subtle, #ebebeb);">
+                    <td style="padding: 10px 12px; color: var(--ink-subtle);">{{ forloop.counter }}</td>
+                    <td style="padding: 10px 12px;">
+                        <a href="{% url 'payroll:employee-detail' r.employee_id %}?month={{ current_month }}" style="font-weight: 700; color: var(--primary, #0f62fe);">
+                            {{ r.name }}
+                        </a>
+                        <div style="font-size: 11px; color: var(--ink-muted);">
+                            {{ r.employee_code }} &bull; {{ r.phone }}
+                        </div>
+                    </td>
+                    <td style="padding: 10px 12px; color: var(--ink);">{{ r.designation }}</td>
+                    <td style="padding: 10px 12px; text-align: right;">৳{{ r.base_salary|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right; color: {% if r.total_deductions > 0 %}var(--danger, #da1e28){% else %}var(--ink-subtle){% endif %};">
+                        {% if r.total_deductions > 0 %}-৳{{ r.total_deductions|floatformat:2 }}{% else %}0.00{% endif %}
+                        {% if r.absent_days > 0 %}
+                        <div style="font-size: 10px; color: var(--danger, #da1e28); font-weight: 600;">({{ r.absent_days }}d absent)</div>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: right; font-weight: 600;">৳{{ r.net_payable|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right; color: var(--success, #198038); font-weight: 700;">৳{{ r.total_paid|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right; font-weight: 700; color: {% if r.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">
+                        ৳{{ r.remaining_salary|floatformat:2 }}
+                    </td>
+                    <td style="padding: 10px 12px; text-align: center;">
+                        <span style="display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 700;
+                            {% if r.status == 'Fully Paid' %}background: var(--success-soft, #defbe6); color: var(--success, #198038);
+                            {% elif r.status == 'Partially Paid' %}background: var(--warning-soft, #fef3d6); color: var(--warning, #b25900);
+                            {% else %}background: var(--danger-soft, #fff0f1); color: var(--danger, #da1e28);{% endif %}">
+                            {{ r.status }}
+                        </span>
+                    </td>
+                    <td style="padding: 8px 10px; text-align: center;">
+                        <div class="action-btn-group" style="justify-content: center;">
+                            <a href="{% url 'payroll:payment-create' %}?employee_id={{ r.employee_id }}&month={{ current_month }}" class="action-btn action-btn-primary" title="Disburse installment payment">
+                                + Pay
+                            </a>
+                            <a href="{% url 'payroll:advance-create' %}?employee_id={{ r.employee_id }}" class="action-btn action-btn-neutral" title="Give advance loan">
+                                Adv
+                            </a>
+                            <a href="{% url 'payroll:deduction-create' %}?employee_id={{ r.employee_id }}&month={{ current_month }}" class="action-btn action-btn-neutral" title="Apply deduction">
+                                Ded
+                            </a>
+                            <a href="{% url 'payroll:salary-slip' r.employee_id current_month %}" class="action-btn action-btn-neutral" title="View & Print Monthly Payslip">
+                                Slip
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" style="padding: 24px; text-align: center; color: var(--ink-subtle);">
+                        No salary records match the selected month and filter.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% if records %}
+            <tfoot>
+                <tr style="background: var(--surface-muted, #f1f3f5); font-weight: 700; border-top: 2px solid var(--ink, #161616);">
+                    <td colspan="3" style="padding: 10px 12px;">TOTAL ({{ totals.total_employees }} Staff)</td>
+                    <td style="padding: 10px 12px; text-align: right;">৳{{ totals.total_base_expense|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right; color: var(--danger, #da1e28);">-৳{{ totals.total_deductions|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right;">৳{{ totals.total_net_payable|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right; color: var(--success, #198038);">৳{{ totals.total_paid|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: right; color: var(--danger, #da1e28);">৳{{ totals.total_remaining|floatformat:2 }}</td>
+                    <td style="padding: 10px 12px; text-align: center; font-size: 11px;">{{ totals.fully_paid_count }} Paid</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endblock %}

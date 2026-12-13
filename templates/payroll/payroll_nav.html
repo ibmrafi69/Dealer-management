@@ -1,0 +1,30 @@
+<div class="payroll-subnav" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 22px; padding: 6px; background: var(--surface-subtle, #f4f6f8); border: 1px solid var(--line, #e2e8f0); border-radius: 8px;">
+    <a href="{% url 'payroll:dashboard' %}" class="subnav-link {% if request.resolver_match.url_name == 'dashboard' %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if request.resolver_match.url_name == 'dashboard' %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>📊</span>
+        <span>Overview</span>
+    </a>
+    <a href="{% url 'payroll:salary-sheet' %}" class="subnav-link {% if request.resolver_match.url_name == 'salary-sheet' %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if request.resolver_match.url_name == 'salary-sheet' %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>💵</span>
+        <span>Salary Sheet (Monthly)</span>
+    </a>
+    <a href="{% url 'payroll:employee-list' %}" class="subnav-link {% if 'employee' in request.resolver_match.url_name %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if 'employee' in request.resolver_match.url_name %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>👥</span>
+        <span>Staff Directory</span>
+    </a>
+    <a href="{% url 'payroll:payment-list' %}" class="subnav-link {% if 'payment' in request.resolver_match.url_name %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if 'payment' in request.resolver_match.url_name %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>💳</span>
+        <span>Payments</span>
+    </a>
+    <a href="{% url 'payroll:advance-list' %}" class="subnav-link {% if 'advance' in request.resolver_match.url_name %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if 'advance' in request.resolver_match.url_name %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>🏦</span>
+        <span>Advances & Loans</span>
+    </a>
+    <a href="{% url 'payroll:deduction-list' %}" class="subnav-link {% if 'deduction' in request.resolver_match.url_name %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if 'deduction' in request.resolver_match.url_name %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>✂️</span>
+        <span>Deductions</span>
+    </a>
+    <a href="{% url 'payroll:incident-list' %}" class="subnav-link {% if 'incident' in request.resolver_match.url_name %}active-subnav{% endif %}" style="padding: 7px 14px; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; {% if 'incident' in request.resolver_match.url_name %}background: #ffffff; color: var(--primary, #0f62fe); box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid rgba(15,98,254,0.15); font-weight: 700;{% else %}color: var(--ink-muted, #525252); background: transparent; border: 1px solid transparent;{% endif %}">
+        <span>⚠️</span>
+        <span>Market Shortages</span>
+    </a>
+</div>

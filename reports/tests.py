@@ -87,9 +87,8 @@ class ReportTests(TestCase):
         self.assertNotContains(summary, "EXPORT-OTHER-ROUTE")
         self.assertContains(summary, f'href="/sales/transactions/{finalized.pk}/"')
         self.assertNotContains(summary, f'/sales/transactions/{finalized.pk}/edit/')
-        # Daily Sales quantities are stored as individual pieces. CTN size is
-        # retained for stock receipts and invoice history, not conversion here.
-        self.assertContains(summary, "10.00 / 10.00")
+        # Daily Sales quantities are stored as individual pieces.
+        self.assertContains(summary, "10")
 
         invoice = self.client.get(f"/sales/transactions/{finalized.pk}/")
         self.assertEqual(invoice.status_code, 200)

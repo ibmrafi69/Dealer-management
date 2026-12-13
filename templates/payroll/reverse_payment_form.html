@@ -1,0 +1,65 @@
+{% extends "base_app.html" %}
+{% block title %}Reverse Transaction {{ payment.transaction_id }} | Universal Payroll{% endblock %}
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">TRANSACTION AUDIT REVERSAL</p>
+        <h1>Reverse Payment Transaction</h1>
+        <p class="dashboard-group-name">{{ payment.transaction_id }} &bull; {{ payment.employee.name }}</p>
+    </div>
+    <div class="setup-header-actions">
+        <a class="outline-button" href="{% url 'payroll:payment-list' %}">&larr; Back to Payments</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+<div style="max-width: 600px; background: var(--surface, #ffffff); border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 24px; margin-bottom: 30px;">
+    <!-- Warning Box -->
+    <div style="background: var(--danger-soft, #fff0f1); border: 1px solid var(--danger-border, #ffd7d9); color: var(--danger, #da1e28); padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; font-size: 13px;">
+        <strong>Transaction Reversal:</strong> Reversing this transaction will restore the employee's remaining salary balance.
+    </div>
+
+    <!-- Particulars summary -->
+    <div style="background: var(--surface-subtle); border: 1px solid var(--line); border-radius: 4px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px;">
+        <div>Transaction ID: <strong>{{ payment.transaction_id }}</strong></div>
+        <div>Employee: <strong>{{ payment.employee.name }} ({{ payment.employee.employee_id }})</strong></div>
+        <div>Date & Month: <strong>{{ payment.payment_date }} &bull; {{ payment.salary_month }}</strong></div>
+        <div>Amount: <strong style="color: var(--danger, #da1e28);">৳{{ payment.amount|floatformat:2 }}</strong> ({{ payment.payment_method }} &bull; {{ payment.payment_type }})</div>
+    </div>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div style="background: var(--danger-soft); color: var(--danger); padding: 10px; border-radius: 4px; margin-bottom: 16px; font-size: 13px;">
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+
+        <div style="margin-bottom: 24px;">
+            <label style="display: block; font-size: 12px; font-weight: 700; color: var(--ink-muted); margin-bottom: 6px;">
+                Mandatory Audit Reason for Reversal <span style="color: var(--danger);">*</span>
+            </label>
+            {{ form.reason }}
+            {% if form.reason.errors %}
+            <p style="color: var(--danger, #da1e28); font-size: 11px; margin-top: 4px;">{{ form.reason.errors.0 }}</p>
+            {% endif %}
+        </div>
+
+        <div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid var(--line, #e0e0e0); padding-top: 18px;">
+            <button type="submit" class="danger-button" style="padding: 9px 24px;" onclick="return confirm('Confirm payment reversal? This action updates the employee balances and records an audit log.');">
+                Confirm & Reverse Transaction
+            </button>
+            <a href="{% url 'payroll:payment-list' %}" class="outline-button" style="padding: 9px 16px;">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

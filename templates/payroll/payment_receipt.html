@@ -1,0 +1,141 @@
+{% extends "base_app.html" %}
+{% block title %}Receipt {{ payment.transaction_id }} | AAFIA ENTERPRISE{% endblock %}
+{% block content %}
+<style>
+@media print {
+    .app-sidebar, .app-header, .payroll-subnav, .no-print {
+        display: none !important;
+    }
+    .app-shell, .app-main {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+    }
+    .receipt-container {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+    }
+}
+</style>
+
+<div class="no-print" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <a href="{% url 'payroll:payment-list' %}" class="outline-button">&larr; Back to Transactions</a>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <button type="button" class="dark-button" onclick="window.print()">🖨️ Print Voucher</button>
+        <a href="{% url 'payroll:payment-receipt-pdf' payment.id %}" class="outline-button" target="_blank">📄 Download PDF</a>
+    </div>
+</div>
+
+<div class="receipt-container" style="max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid var(--line, #e0e0e0); border-radius: 6px; padding: 32px 36px; box-shadow: var(--shadow-sm);">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--primary, #0f62fe); padding-bottom: 14px; margin-bottom: 20px;">
+        <div>
+            <h1 style="font-size: 22px; font-weight: 800; margin: 0; color: var(--ink-strong);">AAFIA ENTERPRISE</h1>
+            <p style="margin: 2px 0 0 0; font-size: 12px; color: var(--ink-muted);">
+                Universal Enterprise &bull; Mokrobpur Nangolkot Cumilla<br/>
+                Tel: 01815978808 &bull; Email: hr@apextech.com.bd
+            </p>
+        </div>
+        <div style="text-align: right;">
+            <div style="font-size: 15px; font-weight: 800; color: var(--primary, #0f62fe); text-transform: uppercase;">
+                Salary Payment Voucher
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 13px; font-weight: 700; margin-top: 4px;">
+                {{ payment.transaction_id }}
+            </div>
+            <div style="font-size: 11px; color: var(--ink-subtle); margin-top: 2px;">
+                Date: {{ payment.payment_date }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Reversal Notice if applicable -->
+    {% if payment.is_reversed %}
+    <div style="background: var(--danger-soft, #fff0f1); border: 1px solid var(--danger-border, #ffd7d9); color: var(--danger, #da1e28); padding: 10px 14px; border-radius: 4px; margin-bottom: 18px; font-size: 13px;">
+        <strong>⚠️ TRANSACTION REVERSED / VOID</strong><br/>
+        Reversed on: {{ payment.reversal_date }}<br/>
+        Reason: {{ payment.reversal_reason }}
+    </div>
+    {% endif %}
+
+    <!-- Employee Card -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: var(--surface-subtle, #f8fafc); border: 1px solid var(--line, #e0e0e0); border-radius: 4px; padding: 14px; margin-bottom: 20px; font-size: 13px;">
+        <div>
+            <div style="color: var(--ink-muted); font-size: 11px; text-transform: uppercase; font-weight: 700;">Employee Information</div>
+            <strong style="font-size: 15px; color: var(--ink-strong); display: block; margin-top: 2px;">{{ employee.name }}</strong>
+            <div style="color: var(--ink); margin-top: 2px;">{{ employee.designation }}</div>
+            <div style="color: var(--ink-muted); font-size: 12px; margin-top: 2px;">Code: <strong>{{ employee.employee_id }}</strong> &bull; 📞 {{ employee.phone }}</div>
+        </div>
+        <div>
+            <div style="color: var(--ink-muted); font-size: 11px; text-transform: uppercase; font-weight: 700;">Disbursal Particulars</div>
+            <div style="margin-top: 2px;">Salary Month: <strong>{{ payment.salary_month }}</strong></div>
+            <div>Disbursal Type: <strong>{{ payment.payment_type }}</strong></div>
+            <div>Payment Channel: <strong>{{ payment.payment_method }}</strong></div>
+            {% if payment.reference_no %}
+            <div style="color: var(--ink-muted); font-size: 12px;">Ref / Cheque #: {{ payment.reference_no }}</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Big Amount Box -->
+    <div style="display: flex; justify-content: space-between; align-items: center; background: var(--success-soft, #defbe6); border: 2px solid var(--success, #198038); border-radius: 6px; padding: 16px 22px; margin-bottom: 20px;">
+        <div>
+            <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--success, #198038); display: block;">
+                Total Amount Disbursed
+            </span>
+            <span style="font-size: 12px; color: var(--ink-muted); font-style: italic;">
+                Weekly / partial salary installment
+            </span>
+        </div>
+        <div style="font-size: 26px; font-weight: 800; color: var(--success, #198038); font-family: var(--font-mono);">
+            ৳{{ payment.amount|floatformat:2 }}
+        </div>
+    </div>
+
+    {% if payment.notes %}
+    <div style="margin-bottom: 20px; font-size: 13px; color: var(--ink);">
+        <strong>Transaction Remarks:</strong> {{ payment.notes }}
+    </div>
+    {% endif %}
+
+    <!-- Month Balance Snapshot -->
+    {% if month_summary %}
+    <div style="background: var(--surface-muted, #f1f3f5); border: 1px solid var(--line, #e0e0e0); border-radius: 4px; padding: 12px 16px; margin-bottom: 40px; font-size: 12px;">
+        <strong style="color: var(--ink-strong); display: block; margin-bottom: 6px;">{{ payment.salary_month }} Salary Settlement Snapshot:</strong>
+        <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+            <div>Base Salary: <strong>৳{{ month_summary.base_salary|floatformat:2 }}</strong></div>
+            <div>Total Deductions: <strong>৳{{ month_summary.total_deductions|floatformat:2 }}</strong></div>
+            <div>Net Payable: <strong>৳{{ month_summary.net_payable|floatformat:2 }}</strong></div>
+            <div>Paid So Far: <strong style="color: var(--success, #198038);">৳{{ month_summary.total_paid|floatformat:2 }}</strong></div>
+            <div>Remaining Due: <strong style="color: {% if month_summary.remaining_salary > 0 %}var(--danger, #da1e28){% else %}var(--success, #198038){% endif %};">৳{{ month_summary.remaining_salary|floatformat:2 }}</strong></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Signatures -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; text-align: center; margin-top: 50px; font-size: 12px; color: var(--ink);">
+        <div>
+            <div style="border-top: 1px solid var(--line-strong, #c6c6c6); padding-top: 6px; font-weight: 700;">
+                Received By (Employee)
+            </div>
+            <small style="color: var(--ink-subtle);">Signature & Date</small>
+        </div>
+        <div>
+            <div style="border-top: 1px solid var(--line-strong, #c6c6c6); padding-top: 6px; font-weight: 700;">
+                Paid / Disbursed By
+            </div>
+            <small style="color: var(--ink-subtle);">Cashier / Accounts</small>
+        </div>
+        <div>
+            <div style="border-top: 1px solid var(--line-strong, #c6c6c6); padding-top: 6px; font-weight: 700;">
+                Authorized Signature
+            </div>
+            <small style="color: var(--ink-subtle);">Director / Owner</small>
+        </div>
+    </div>
+</div>
+{% endblock %}

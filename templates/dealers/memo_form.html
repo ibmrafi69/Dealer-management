@@ -1,0 +1,703 @@
+{% extends "base_app.html" %}
+{% block title %}Create Memo | AAFIA ENTERPRISE{% endblock %}
+
+{% block content %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">AAFiA ENTERPRISE · Multi-Group Memo Generator</p>
+        <h1>Create Delivery Memo</h1>
+        <p class="setup-subtitle">
+            Enterprise: <strong>AAFiA ENTERPRISE</strong> · Address: <strong>Mokrobpur Bazar</strong> · Proprietor: <strong>Ariful Islam (01815978808)</strong>
+        </p>
+    </div>
+    <div class="setup-header-actions">
+        {% if selected_shop %}
+        <a class="outline-button" href="{% url 'dealer-detail' selected_shop.id %}">&larr; Back to {{ selected_shop.name }}</a>
+        {% endif %}
+        <a class="outline-button" href="{% url 'dealer-list' %}">Shop Credit Ledger</a>
+        <a class="outline-button" href="{% url 'memo-generator' %}">Memo Pad</a>
+    </div>
+</header>
+
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+<form method="post" id="memo-form" class="memo-create-form">
+    {% csrf_token %}
+
+    <!-- 1. Customer & Recipient Information Panel -->
+    <section class="form-panel" style="margin-bottom: 24px;">
+        {% if selected_shop %}
+        <div style="margin-bottom: 16px; padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div>
+                <span style="font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: #15803d; text-transform: uppercase;">Shop Credit Integration</span>
+                <div style="font-weight: 700; color: #166534; font-size: 14px;">
+                    Creating Delivery Memo for: <strong>{{ selected_shop.name }}</strong> ({{ selected_shop.code }})
+                </div>
+            </div>
+            <a href="{% url 'dealer-detail' selected_shop.id %}" style="font-size: 12px; color: #15803d; font-weight: 600; text-decoration: underline;">View Shop Ledger &rarr;</a>
+        </div>
+        {% endif %}
+        <div class="section-heading" style="margin-bottom: 18px;">
+            <div>
+                <h2>Customer & Delivery Details</h2>
+                <span>Enter customer details or select a registered shop to auto-fill.</span>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">
+                    Select Existing Shop (Optional)
+                </label>
+                <select id="dealer-select" name="dealer_id" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px;">
+                    <option value="">-- Direct Customer / Manual Entry --</option>
+                    {% for d in dealers %}
+                    <option value="{{ d.pk }}"
+                        data-name="{{ d.name }}"
+                        data-phone="{{ d.phone|default:'' }}"
+                        data-address="{{ d.location|default:d.address|default:'' }}"
+                        {% if selected_shop and selected_shop.pk == d.pk %}selected{% endif %}>
+                        {{ d.name }} ({{ d.code }}) - {{ d.route.route_name|default:"General" }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <small style="color: var(--app-muted); font-size: 11px;">Selecting a shop auto-populates name, phone, and address.</small>
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">
+                    Customer / Recipient Name <span style="color: #dc2626;">*</span>
+                </label>
+                <input type="text" id="customer-name-input" name="customer_name" required placeholder="e.g. Manik Brother / Rahim Store"
+                    value="{% if selected_shop %}{{ selected_shop.name }}{% endif %}"
+                    style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px; font-weight: 600;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">
+                    Mobile / Contact Number
+                </label>
+                <input type="text" id="customer-phone-input" name="customer_phone" placeholder="e.g. 018xxxxxxxx"
+                    value="{% if selected_shop %}{{ selected_shop.phone|default:'' }}{% endif %}"
+                    style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">
+                    Delivery Address / Destination
+                </label>
+                <input type="text" id="customer-address-input" name="customer_address" placeholder="e.g. Nanglokot Bazar / Mokrobpur"
+                    value="{% if selected_shop %}{{ selected_shop.location|default:selected_shop.address|default:'' }}{% endif %}"
+                    style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px;">
+                    Memo Date <span style="color: #dc2626;">*</span>
+                </label>
+                <input type="date" name="date" value="{{ today|date:'Y-m-d' }}" required
+                    style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 10px;">
+            </div>
+        </div>
+
+        <div id="post-to-ledger-wrap" style="margin-top: 16px; padding: 12px 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; {% if not selected_shop %}display: none;{% endif %}">
+            <label style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #1e3a8a; cursor: pointer; margin: 0;">
+                <input type="checkbox" name="post_to_ledger" id="post-to-ledger-chk" value="1" style="width: 16px; height: 16px;" {% if selected_shop %}checked{% endif %}>
+                <span>Post this memo to Credit Ledger immediately</span>
+            </label>
+        </div>
+    </section>
+
+    <!-- 2. Product Items Table (Supports All Groups & Real-Time Calculation) -->
+    <section class="table-panel" style="margin-bottom: 24px;">
+        <div class="section-heading" style="margin-bottom: 12px;">
+            <div>
+                <h2>Product Selection & Price Calculation</h2>
+            </div>
+            <button type="button" class="outline-button sm" id="add-item-btn" style="display: inline-flex; align-items: center; gap: 4px;">
+                <span style="font-size: 15px; font-weight: 800;">+</span> Add Product Row
+            </button>
+        </div>
+
+        <!-- Filter Pill Bar -->
+        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap;">
+            <span style="font-size: 12px; font-weight: 700; color: #64748b;">Filter Products by Company:</span>
+            <button type="button" class="group-filter-pill active" data-group-id="" style="padding: 5px 12px; font-size: 12px; border-radius: 20px; border: 1.5px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                <span>All Groups</span>
+                <span style="background: rgba(255,255,255,0.25); padding: 1px 6px; border-radius: 10px; font-size: 11px;">{{ products|length }}</span>
+            </button>
+            {% for g in all_groups %}
+            <button type="button" class="group-filter-pill" data-group-id="{{ g.pk }}" data-group-name="{{ g.name }}" style="padding: 5px 12px; font-size: 12px; border-radius: 20px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #334155; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                <span>{% if g.name == "Gold mark" %}Gold Mark{% else %}{{ g.name }}{% endif %}</span>
+                <span class="pill-count" style="background: #e2e8f0; color: #475569; padding: 1px 6px; border-radius: 10px; font-size: 11px;">0</span>
+            </button>
+            {% endfor %}
+        </div>
+
+        <div class="table-scroll">
+            <table class="data-table" id="items-table" style="min-width: 860px;">
+                <thead>
+                    <tr>
+                        <th style="width: 35px; text-align: center;">SL</th>
+                        <th style="min-width: 260px;">Product Description (Company · Name · Size)</th>
+                        <th style="width: 80px; text-align: center;">CTN</th>
+                        <th style="width: 80px; text-align: center;">PCS</th>
+                        <th style="width: 110px; text-align: right;">Rate (৳)</th>
+                        <th style="width: 115px; text-align: center;">Rate Basis</th>
+                        <th style="width: 135px; text-align: right;">Total (৳)</th>
+                        <th style="width: 35px; text-align: center;"></th>
+                    </tr>
+                </thead>
+                <tbody id="items-tbody">
+                    <!-- Dynamic Rows Populated Here -->
+                </tbody>
+                <tfoot style="background: #f8fafc; border-top: 2px solid #cbd5e1; font-weight: 700;">
+                    <tr>
+                        <td colspan="2" style="padding: 10px 12px; color: #334155;">
+                            Total: <span id="summary-product-count" style="color: #1e40af; font-size: 14px;">0</span> Products Selected
+                        </td>
+                        <td style="text-align: center; padding: 10px 6px; color: #1e40af;" id="summary-ctn-count">
+                            0 CTN
+                        </td>
+                        <td style="text-align: center; padding: 10px 6px; color: #475569;" id="summary-pcs-count">
+                            0 PCS
+                        </td>
+                        <td colspan="2" style="text-align: right; padding: 10px 8px; color: #64748b; font-size: 12px;">
+                            Subtotal:
+                        </td>
+                        <td style="text-align: right; padding: 10px 10px; color: #0f172a; font-size: 16px;" id="summary-subtotal-cell">
+                            ৳ 0.00
+                        </td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div style="margin-top: 14px;">
+            <button type="button" class="outline-button sm" id="add-item-btn-bottom">
+                + Add Another Product
+            </button>
+        </div>
+    </section>
+
+    <!-- 3. Totals Summary & Remarks -->
+    <section class="form-panel" style="margin-bottom: 30px;">
+        <div style="display: grid; grid-template-columns: 1fr 340px; gap: 24px;">
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px;">
+                    Delivery Notes / Remarks
+                </label>
+                <textarea name="notes" rows="4" placeholder="Enter delivery instructions, vehicle number, or payment remarks..."
+                    style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; font-size: 13px;"></textarea>
+                
+                <div style="margin-top: 12px; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase;">Amount in Words:</span>
+                    <p id="in-words-display" style="margin: 4px 0 0 0; font-weight: 700; color: #1e3a8a; font-size: 14px;">
+                        Zero Taka Only
+                    </p>
+                </div>
+            </div>
+
+            <!-- Calculation Box -->
+            <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 14px;">
+                    <span style="color: #475569;">Subtotal:</span>
+                    <strong id="subtotal-display" style="font-variant-numeric: tabular-nums; font-size: 16px;">৳ 0.00</strong>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 14px;">
+                    <span style="color: #475569;">Discount (৳):</span>
+                    <input type="number" id="discount-input" name="discount" step="0.01" min="0" value="0.00"
+                        style="width: 120px; height: 34px; text-align: right; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-weight: 600;">
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 12px 0;">
+
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 16px;">
+                    <span style="font-weight: 700; color: #0f172a;">Net Total Amount:</span>
+                    <strong id="net-total-display" style="font-size: 22px; color: #1e3a8a; font-variant-numeric: tabular-nums;">
+                        ৳ 0.00
+                    </strong>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top: 24px; display: flex; justify-content: flex-end; gap: 12px;">
+            {% if selected_shop %}
+            <a class="outline-button" href="{% url 'dealer-detail' selected_shop.id %}">Cancel</a>
+            {% else %}
+            <a class="outline-button" href="{% url 'memo-generator' %}">Cancel</a>
+            {% endif %}
+            <button type="submit" class="dark-button" id="save-memo-btn" style="padding: 10px 24px; font-size: 14px;">
+                Save & View Printable Memo
+            </button>
+        </div>
+    </section>
+</form>
+
+<!-- Available Products JSON for All Groups -->
+<script id="products-catalog-data" type="application/json">
+[
+    {% for p in products %}
+    {
+        "id": {{ p.pk }},
+        "group_id": {{ p.group_id }},
+        "name": "{{ p.name|escapejs }}",
+        "code": "{{ p.code|default:''|escapejs }}",
+        "group_name": "{{ p.group.name|escapejs }}",
+        "category": "{{ p.category.name|default:''|escapejs }}",
+        "unit": "{{ p.unit|default:'PCS'|escapejs }}",
+        "pieces_per_ctn": {{ p.pieces_per_ctn|default:1 }},
+        "ctn_price": {{ p.selling_price|default:0 }},
+        "pcs_price": {{ p.trade_price|default:p.dealer_price|default:0 }},
+        "price": {{ p.selling_price|default:p.trade_price|default:0 }}
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+]
+</script>
+
+<script>
+(() => {
+    const productsCatalog = JSON.parse(document.getElementById("products-catalog-data").textContent || "[]");
+    const tbody = document.getElementById("items-tbody");
+    const subtotalDisplay = document.getElementById("subtotal-display");
+    const discountInput = document.getElementById("discount-input");
+    const netTotalDisplay = document.getElementById("net-total-display");
+    const inWordsDisplay = document.getElementById("in-words-display");
+    const dealerSelect = document.getElementById("dealer-select");
+    const customerNameInput = document.getElementById("customer-name-input");
+    const customerPhoneInput = document.getElementById("customer-phone-input");
+    const customerAddressInput = document.getElementById("customer-address-input");
+    const postToLedgerWrap = document.getElementById("post-to-ledger-wrap");
+
+    let currentGroupId = "";
+
+    function getNormalizedGroupName(name) {
+        if (!name) return "";
+        if (name.toLowerCase() === "gold mark" || name.toLowerCase() === "goldmark") {
+            return "Gold Mark";
+        }
+        return name;
+    }
+
+    // Populate pill counts dynamically on page load
+    document.querySelectorAll(".group-filter-pill[data-group-id]").forEach(pill => {
+        const gid = pill.getAttribute("data-group-id");
+        if (gid) {
+            const count = productsCatalog.filter(p => String(p.group_id) === String(gid)).length;
+            const cntSpan = pill.querySelector(".pill-count");
+            if (cntSpan) cntSpan.textContent = count;
+        }
+    });
+
+    // Group filter pills click handler
+    document.querySelectorAll(".group-filter-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+            document.querySelectorAll(".group-filter-pill").forEach(p => {
+                p.classList.remove("active");
+                p.style.background = "#f8fafc";
+                p.style.color = "#334155";
+                p.style.borderColor = "#cbd5e1";
+                const cnt = p.querySelector(".pill-count");
+                if (cnt) {
+                    cnt.style.background = "#e2e8f0";
+                    cnt.style.color = "#475569";
+                }
+            });
+            pill.classList.add("active");
+            pill.style.background = "#2563eb";
+            pill.style.color = "#fff";
+            pill.style.borderColor = "#2563eb";
+            const activeCnt = pill.querySelector(".pill-count");
+            if (activeCnt) {
+                activeCnt.style.background = "rgba(255,255,255,0.25)";
+                activeCnt.style.color = "#fff";
+            }
+
+            currentGroupId = pill.getAttribute("data-group-id") || "";
+            refreshDropdowns();
+        });
+    });
+
+    function buildOptionsHtml(selectedId = null) {
+        let html = '<option value="">-- Select Product --</option>';
+        
+        // Group products by company / group preserving canonical catalog order
+        const groupOrder = [];
+        const grouped = {};
+        productsCatalog.forEach(p => {
+            // Keep product if no group filter is selected,
+            // OR if its group matches currentGroupId,
+            // OR if this product is the currently selected product of this specific row!
+            const isRowSelected = selectedId && String(p.id) === String(selectedId);
+            if (currentGroupId && String(p.group_id) !== String(currentGroupId) && !isRowSelected) {
+                return;
+            }
+            const displayName = getNormalizedGroupName(p.group_name);
+            if (!grouped[displayName]) {
+                grouped[displayName] = [];
+                groupOrder.push(displayName);
+            }
+            grouped[displayName].push(p);
+        });
+
+        groupOrder.forEach(groupName => {
+            html += `<optgroup label="━━━━ ${groupName} (${grouped[groupName].length} items) ━━━━">`;
+            grouped[groupName].forEach(p => {
+                const isSel = selectedId && String(selectedId) === String(p.id) ? "selected" : "";
+                const codeLabel = p.code ? `[${p.code}] ` : "";
+                const displayGroup = getNormalizedGroupName(p.group_name);
+                html += `<option value="${p.id}" ${isSel} data-name="${p.name}" data-unit="${p.unit}" data-price="${p.price}" data-group="${displayGroup}">
+                    ${codeLabel}${p.name} — ৳${p.price.toFixed(2)} (${displayGroup})
+                </option>`;
+            });
+            html += `</optgroup>`;
+        });
+
+        return html;
+    }
+
+    function refreshDropdowns() {
+        tbody.querySelectorAll(".memo-item-row").forEach(row => {
+            const sel = row.querySelector(".row-product-select");
+            if (!sel) return;
+            const currentVal = sel.value;
+            sel.innerHTML = buildOptionsHtml(currentVal);
+            sel.value = currentVal;
+            updateRowBadge(row);
+        });
+    }
+
+    const summaryProductCount = document.getElementById("summary-product-count");
+    const summaryCtnCount = document.getElementById("summary-ctn-count");
+    const summaryPcsCount = document.getElementById("summary-pcs-count");
+    const summaryQtyCount = document.getElementById("summary-qty-count");
+    const summarySubtotalCell = document.getElementById("summary-subtotal-cell");
+
+    function updateRowBadge(row) {
+        const sel = row.querySelector(".row-product-select");
+        const badge = row.querySelector(".row-group-badge");
+        if (!sel || !badge) return;
+        const opt = sel.options[sel.selectedIndex];
+        if (opt && opt.value) {
+            const prod = productsCatalog.find(p => String(p.id) === String(opt.value));
+            const groupName = opt.getAttribute("data-group") || "";
+            const packaging = prod && prod.pieces_per_ctn ? ` · ${prod.pieces_per_ctn} PCS / CTN` : "";
+            badge.textContent = `${groupName}${packaging}`;
+            badge.style.display = "inline-block";
+        } else {
+            badge.textContent = "";
+            badge.style.display = "none";
+        }
+    }
+
+    function numberToWords(num) {
+        if (!num || isNaN(num) || num <= 0) return "Zero Taka Only";
+        const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+                      "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+        const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+        function convertUnderThousand(n) {
+            let s = "";
+            if (n >= 100) {
+                s += ones[Math.floor(n / 100)] + " Hundred ";
+                n %= 100;
+            }
+            if (n >= 20) {
+                s += tens[Math.floor(n / 10)] + " ";
+                n %= 10;
+            }
+            if (n > 0) {
+                s += ones[n] + " ";
+            }
+            return s.trim();
+        }
+
+        let intPart = Math.floor(num);
+        let decPart = Math.round((num - intPart) * 100);
+        let result = "";
+
+        if (intPart >= 10000000) {
+            result += convertUnderThousand(Math.floor(intPart / 10000000)) + " Crore ";
+            intPart %= 10000000;
+        }
+        if (intPart >= 100000) {
+            result += convertUnderThousand(Math.floor(intPart / 100000)) + " Lakh ";
+            intPart %= 100000;
+        }
+        if (intPart >= 1000) {
+            result += convertUnderThousand(Math.floor(intPart / 1000)) + " Thousand ";
+            intPart %= 1000;
+        }
+        if (intPart > 0) {
+            result += convertUnderThousand(intPart) + " ";
+        }
+
+        result = result.trim() + " Taka";
+        if (decPart > 0) {
+            result += " and " + convertUnderThousand(decPart) + " Paisa";
+        }
+        return result + " Only";
+    }
+
+    if (dealerSelect) {
+        dealerSelect.addEventListener("change", () => {
+            const opt = dealerSelect.options[dealerSelect.selectedIndex];
+            if (opt && opt.value) {
+                customerNameInput.value = opt.getAttribute("data-name") || "";
+                customerPhoneInput.value = opt.getAttribute("data-phone") || "";
+                customerAddressInput.value = opt.getAttribute("data-address") || "";
+                if (postToLedgerWrap) postToLedgerWrap.style.display = "block";
+            } else {
+                if (postToLedgerWrap) postToLedgerWrap.style.display = "none";
+            }
+        });
+    }
+
+    let rowCounter = 0;
+
+    function createRow(productData = null) {
+        rowCounter++;
+        const tr = document.createElement("tr");
+        tr.className = "memo-item-row";
+
+        tr.innerHTML = `
+            <td style="text-align: center; vertical-align: middle;" class="row-sl">${rowCounter}</td>
+            <td style="padding: 6px 8px;">
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                    <select name="product_id[]" class="row-product-select" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-size: 13px;">
+                        ${buildOptionsHtml(productData ? productData.id : null)}
+                    </select>
+                    <div>
+                        <span class="row-group-badge" style="display: none; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #e0f2fe; color: #0369a1;"></span>
+                    </div>
+                </div>
+                <input type="hidden" name="product_name[]" class="row-product-name" value="${productData ? productData.name : ''}">
+                <input type="hidden" name="unit[]" class="row-unit" value="${productData ? productData.unit : 'PCS'}">
+                <input type="hidden" name="quantity[]" class="row-quantity" value="${productData && productData.quantity ? productData.quantity : '0'}">
+            </td>
+            <td style="padding: 6px 6px;">
+                <input type="number" name="ctn[]" class="row-ctn" min="0" step="1" placeholder="0" value="${productData && productData.ctn ? productData.ctn : '0'}" style="width: 100%; height: 38px; text-align: center; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 700; font-size: 13px; color: #1e40af;">
+            </td>
+            <td style="padding: 6px 6px;">
+                <input type="number" name="pcs[]" class="row-pcs" min="0" step="1" placeholder="0" value="${productData && productData.pcs ? productData.pcs : '0'}" style="width: 100%; height: 38px; text-align: center; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600; font-size: 13px;">
+            </td>
+            <td style="padding: 6px 6px;">
+                <input type="number" name="unit_price[]" class="row-unit-price" step="0.01" min="0" value="${productData ? productData.price.toFixed(2) : '0.00'}" style="width: 100%; height: 38px; text-align: right; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-size: 13.5px; font-weight: 700; color: #0f172a;">
+            </td>
+            <td style="padding: 6px 6px; text-align: center;">
+                <select name="rate_basis[]" class="row-rate-basis" style="width: 100%; height: 38px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 700; background: #f8fafc; color: #1e40af;">
+                    <option value="CTN" selected>Per CTN</option>
+                    <option value="PCS">Per PCS</option>
+                </select>
+            </td>
+            <td style="text-align: right; vertical-align: middle; padding: 6px 10px;">
+                <div class="row-total-val" style="font-weight: 800; color: #0f172a; font-size: 15px; font-variant-numeric: tabular-nums;">৳ 0.00</div>
+                <small class="row-calc-hint" style="display: block; font-size: 10.5px; color: #64748b; font-weight: 600; margin-top: 1px;">0 × ৳0.00</small>
+            </td>
+            <td style="text-align: center; vertical-align: middle; padding: 6px 4px;">
+                <button type="button" class="row-delete-btn" style="background: none; border: none; color: #dc2626; font-size: 22px; cursor: pointer; padding: 2px 6px; font-weight: bold; line-height: 1;" title="Remove Row">&times;</button>
+            </td>
+        `;
+
+        tbody.appendChild(tr);
+
+        const selectEl = tr.querySelector(".row-product-select");
+        const nameInput = tr.querySelector(".row-product-name");
+        const unitInput = tr.querySelector(".row-unit");
+        const ctnInput = tr.querySelector(".row-ctn");
+        const pcsInput = tr.querySelector(".row-pcs");
+        const qtyInput = tr.querySelector(".row-quantity");
+        const priceInput = tr.querySelector(".row-unit-price");
+        const rateBasisSelect = tr.querySelector(".row-rate-basis");
+        const deleteBtn = tr.querySelector(".row-delete-btn");
+
+        function getProd() {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            return (opt && opt.value) ? productsCatalog.find(p => String(p.id) === String(opt.value)) : null;
+        }
+
+        selectEl.addEventListener("change", () => {
+            const prod = getProd();
+            if (prod) {
+                nameInput.value = prod.name;
+                unitInput.value = prod.unit || "PCS";
+                const ctnVal = parseFloat(ctnInput.value || 0) || 0;
+                const pcsVal = parseFloat(pcsInput.value || 0) || 0;
+
+                if (ctnVal === 0 && pcsVal === 0) {
+                    ctnInput.value = 1;
+                    pcsInput.value = 0;
+                }
+
+                if (prod.ctn_price && prod.ctn_price > 0) {
+                    rateBasisSelect.value = "CTN";
+                    priceInput.value = Number(prod.ctn_price).toFixed(2);
+                } else if (prod.pcs_price && prod.pcs_price > 0) {
+                    rateBasisSelect.value = "PCS";
+                    priceInput.value = Number(prod.pcs_price).toFixed(2);
+                } else {
+                    rateBasisSelect.value = (prod.pieces_per_ctn > 1) ? "CTN" : "PCS";
+                    priceInput.value = Number(prod.price || 0).toFixed(2);
+                }
+            } else {
+                nameInput.value = "";
+            }
+            updateRowBadge(tr);
+            recalculateTotals();
+        });
+
+        ctnInput.addEventListener("input", () => {
+            const ctnVal = parseFloat(ctnInput.value || 0) || 0;
+            const pcsVal = parseFloat(pcsInput.value || 0) || 0;
+            if (ctnVal > 0 && pcsVal === 0) {
+                rateBasisSelect.value = "CTN";
+            }
+            recalculateTotals();
+        });
+
+        pcsInput.addEventListener("input", () => {
+            const ctnVal = parseFloat(ctnInput.value || 0) || 0;
+            const pcsVal = parseFloat(pcsInput.value || 0) || 0;
+            if (pcsVal > 0 && ctnVal === 0) {
+                rateBasisSelect.value = "PCS";
+            }
+            recalculateTotals();
+        });
+
+        rateBasisSelect.addEventListener("change", () => {
+            const prod = getProd();
+            if (prod) {
+                if (rateBasisSelect.value === "CTN" && prod.ctn_price > 0) {
+                    priceInput.value = Number(prod.ctn_price).toFixed(2);
+                } else if (rateBasisSelect.value === "PCS" && prod.pcs_price > 0) {
+                    priceInput.value = Number(prod.pcs_price).toFixed(2);
+                }
+            }
+            recalculateTotals();
+        });
+
+        priceInput.addEventListener("input", recalculateTotals);
+
+        deleteBtn.addEventListener("click", () => {
+            tr.remove();
+            renumberRows();
+            recalculateTotals();
+        });
+
+        updateRowBadge(tr);
+        renumberRows();
+        recalculateTotals();
+    }
+
+    function renumberRows() {
+        const rows = tbody.querySelectorAll("tr.memo-item-row");
+        rows.forEach((r, idx) => {
+            const slCell = r.querySelector(".row-sl");
+            if (slCell) slCell.textContent = idx + 1;
+        });
+    }
+
+    function recalculateTotals() {
+        let subtotal = 0;
+        let totalCtn = 0;
+        let totalPcs = 0;
+        let validProductsCount = 0;
+
+        const rows = tbody.querySelectorAll("tr.memo-item-row");
+        rows.forEach(r => {
+            const sel = r.querySelector(".row-product-select");
+            const opt = sel.options[sel.selectedIndex];
+            const prod = (opt && opt.value) ? productsCatalog.find(p => String(p.id) === String(opt.value)) : null;
+            const ctnSize = (prod && prod.pieces_per_ctn) ? Number(prod.pieces_per_ctn) : 1;
+
+            const ctnVal = parseFloat(r.querySelector(".row-ctn")?.value || 0) || 0;
+            const pcsVal = parseFloat(r.querySelector(".row-pcs")?.value || 0) || 0;
+            const rateVal = parseFloat(r.querySelector(".row-unit-price")?.value || 0) || 0;
+            const basis = r.querySelector(".row-rate-basis")?.value || "CTN";
+
+            let lineTotal = 0;
+            let formulaDesc = "";
+
+            if (basis === "CTN") {
+                const ctnTotal = ctnVal * rateVal;
+                const pcsTotal = (ctnSize > 0) ? (pcsVal * (rateVal / ctnSize)) : 0;
+                lineTotal = ctnTotal + pcsTotal;
+
+                if (ctnVal > 0 && pcsVal > 0) {
+                    formulaDesc = `${ctnVal} CTN + ${pcsVal} PCS @ ৳${rateVal.toFixed(2)}/CTN`;
+                } else if (ctnVal > 0) {
+                    formulaDesc = `${ctnVal} CTN × ৳${rateVal.toFixed(2)}`;
+                } else if (pcsVal > 0) {
+                    formulaDesc = `${pcsVal} PCS @ ৳${rateVal.toFixed(2)}/CTN`;
+                } else {
+                    formulaDesc = "0 × ৳0.00";
+                }
+            } else {
+                // basis === "PCS"
+                const ctnTotal = ctnVal * ctnSize * rateVal;
+                const pcsTotal = pcsVal * rateVal;
+                lineTotal = ctnTotal + pcsTotal;
+
+                if (ctnVal > 0 && pcsVal > 0) {
+                    formulaDesc = `${ctnVal} CTN (${ctnVal * ctnSize} pcs) + ${pcsVal} PCS @ ৳${rateVal.toFixed(2)}/PCS`;
+                } else if (ctnVal > 0) {
+                    formulaDesc = `${ctnVal} CTN (${ctnVal * ctnSize} pcs) × ৳${rateVal.toFixed(2)}/PCS`;
+                } else if (pcsVal > 0) {
+                    formulaDesc = `${pcsVal} PCS × ৳${rateVal.toFixed(2)}/PCS`;
+                } else {
+                    formulaDesc = "0 × ৳0.00";
+                }
+            }
+
+            const totalPieces = (ctnVal * ctnSize) + pcsVal;
+            const qtyInput = r.querySelector(".row-quantity");
+            if (qtyInput) qtyInput.value = totalPieces;
+
+            const totalCell = r.querySelector(".row-total-val");
+            if (totalCell) totalCell.textContent = "৳ " + lineTotal.toFixed(2);
+
+            const hintEl = r.querySelector(".row-calc-hint");
+            if (hintEl) hintEl.textContent = formulaDesc;
+
+            if (sel && sel.value) {
+                validProductsCount++;
+                totalCtn += ctnVal;
+                totalPcs += pcsVal;
+                subtotal += lineTotal;
+            }
+        });
+
+        const discount = parseFloat(discountInput?.value || 0) || 0;
+        const netTotal = Math.max(0, subtotal - discount);
+
+        if (summaryProductCount) summaryProductCount.textContent = validProductsCount;
+        if (summaryCtnCount) summaryCtnCount.textContent = totalCtn + " CTN";
+        if (summaryPcsCount) summaryPcsCount.textContent = totalPcs + " PCS";
+        if (summarySubtotalCell) summarySubtotalCell.textContent = "৳ " + subtotal.toFixed(2);
+
+        if (subtotalDisplay) subtotalDisplay.textContent = "৳ " + subtotal.toFixed(2);
+        if (netTotalDisplay) netTotalDisplay.textContent = "৳ " + netTotal.toFixed(2);
+        if (inWordsDisplay) inWordsDisplay.textContent = numberToWords(netTotal);
+    }
+
+    if (discountInput) {
+        discountInput.addEventListener("input", recalculateTotals);
+    }
+
+    document.getElementById("add-item-btn")?.addEventListener("click", () => createRow());
+    document.getElementById("add-item-btn-bottom")?.addEventListener("click", () => createRow());
+
+    // Initialize with 2 empty product rows
+    createRow();
+    createRow();
+})();
+</script>
+{% endblock %}

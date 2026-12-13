@@ -1,0 +1,63 @@
+{% extends "base_app.html" %}
+{% block title %}Manage Routes | AAFIA ENTERPRISE{% endblock %}
+{% block content %}
+<div class="category-management-page">
+	<header class="app-header">
+		<div>
+			<p class="page-kicker">{% if next_url and 'credit' in next_url %}Credit Management{% else %}Daily sales{% endif %}</p>
+			<h1>Manage Routes</h1>
+			<p class="setup-subtitle">Routes for {{ current_group.name }} only.</p>
+		</div>
+		<div class="setup-header-actions">
+			<a class="outline-button" href="{{ next_url|default:'/daily-sales/' }}">
+				&larr; Back{% if next_url and 'dealers' in next_url %} to Shop Form{% elif next_url and 'credit' in next_url %} to Shop Ledger{% else %} to Daily Sales{% endif %}
+			</a>
+		</div>
+	</header>
+	{% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
+	{% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+	<section class="setup-card category-manager-card">
+		<div class="catalog-toolbar">
+			<div><p class="page-kicker">{{ current_group.name }}</p><h2>Routes</h2></div>
+			<form method="post" class="category-create-form" style="gap: 8px; flex: 1; max-width: 520px; justify-content: flex-end;">
+				{% csrf_token %}
+				<input type="hidden" name="action" value="create_route">
+				{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+				<input name="route_name" placeholder="Enter new route / road name" required style="flex: 1; min-width: 220px; min-height: 40px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; background: #fff;">
+				<button class="dark-button" type="submit">+ Add Route</button>
+			</form>
+		</div>
+		<div class="category-manager-list">{% for route in routes %}
+			<div class="category-manager-row" style="grid-template-columns: minmax(200px, 1fr) auto auto; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line);">
+				<form method="post" class="category-rename-form" style="display: flex; gap: 8px; align-items: center; width: 100%;">
+					{% csrf_token %}
+					<input type="hidden" name="action" value="edit_route">
+					<input type="hidden" name="route_id" value="{{ route.id }}">
+					{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+					<input name="route_name" value="{{ route.route_name }}" required style="flex: 1 1 auto; min-width: 0; min-height: 38px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px;">
+					<button class="outline-button" type="submit">Update</button>
+				</form>
+				<span class="status-pill {% if not route.active %}inactive{% endif %}">{% if route.active %}ACTIVE{% else %}INACTIVE{% endif %}</span>
+				<div class="category-manager-actions" style="display: flex; gap: 8px; align-items: center;">
+					<form method="post">
+						{% csrf_token %}
+						<input type="hidden" name="action" value="toggle_route">
+						<input type="hidden" name="route_id" value="{{ route.id }}">
+						{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+						<button class="outline-button" type="submit">{% if route.active %}Deactivate{% else %}Activate{% endif %}</button>
+					</form>
+					<form method="post" onsubmit="return confirm('Delete this route if it has no dependent sales or dealers?');">
+						{% csrf_token %}
+						<input type="hidden" name="action" value="delete_route">
+						<input type="hidden" name="route_id" value="{{ route.id }}">
+						{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+						<button class="outline-button" type="submit">Delete</button>
+					</form>
+				</div>
+			</div>
+		{% empty %}
+			<p class="empty-state">No routes exist for this group yet.</p>
+		{% endfor %}</div>
+	</section>
+</div>
+{% endblock %}

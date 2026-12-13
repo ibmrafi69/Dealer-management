@@ -1,9 +1,589 @@
 {% extends "base_app.html" %}
-{% block title %}{% if dealer %}Edit Dealer{% else %}Add Dealer{% endif %} | AAFIA ENTERPRISE{% endblock %}
+{% block title %}{% if dealer %}Edit Shop{% else %}Add Shop{% endif %} | AAFIA ENTERPRISE{% endblock %}
 {% block content %}
-<header class="app-header"><div><p class="page-kicker">{{ current_group.name }}</p><h1>{% if dealer %}Edit Dealer{% else %}Add Dealer{% endif %}</h1><p class="setup-subtitle">Business contact and shop details.</p></div><a class="outline-button" href="{% if dealer %}{% url 'dealer-detail' dealer.id %}{% else %}{% url 'dealer-list' %}{% endif %}">Back to {% if dealer %}Dealer{% else %}Credit Management{% endif %}</a></header>
-{% if messages %}<div class="setup-messages">{% for message in messages %}<p class="setup-message {{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
-{% if error %}<p class="form-error">{{ error }}</p>{% endif %}
-<section class="setup-card"><form method="post" enctype="multipart/form-data" class="product-form">{% csrf_token %}<fieldset><legend>Dealer details</legend><div class="product-form-grid dealer-details-grid"><label class="dealer-name-field">Dealer / Shop Name<input name="name" value="{{ dealer.name|default:'' }}" required></label><label>Dealer Code<input name="code" value="{% if dealer %}{{ dealer.code }}{% else %}{{ dealer_code }}{% endif %}" readonly></label><label>Route<select name="route" required><option value="">Select route</option>{% for route in routes %}<option value="{{ route.id }}"{% if dealer.route_id == route.id %} selected{% endif %}>{{ route.route_name }}</option>{% endfor %}</select></label><label>Phone Number<input name="phone" value="{{ dealer.phone|default:'' }}"></label><label>Contact Person<input name="contact_person" value="{{ dealer.contact_person|default:'' }}"></label><label>Opening Due<input name="opening_due" type="number" min="0" step="0.01" value="{{ dealer.opening_due|default:0 }}"></label><label class="dealer-address-field">Shop Address<textarea name="address" rows="2">{{ dealer.address|default:'' }}</textarea></label><label>Exact Location<input name="location" value="{{ dealer.location|default:'' }}" placeholder="Bazar or landmark description"></label></div></fieldset><fieldset><legend>Memo / Notes</legend><div class="product-form-grid dealer-details-grid"><label class="dealer-memo-field">Memo<textarea name="memo" rows="4" placeholder="Delivery preferences, collection instructions, or other dealer notes">{{ dealer.memo|default:'' }}</textarea></label><div class="dealer-attachment-field"><label>Memo Image / Document<input name="memo_image" type="file" accept="image/*,.pdf,.doc,.docx"></label><small>Optional shop memo, agreement, or reference document.</small>{% if dealer.memo_image %}<span>Current: <a href="{{ dealer.memo_image.url }}" target="_blank" rel="noopener">View attachment</a></span><label class="checkbox-label"><input type="checkbox" name="remove_memo_image" value="1"> Remove current attachment</label>{% endif %}</div></div></fieldset><div class="product-form-actions"><button class="dark-button" type="submit">Save Dealer</button><a class="outline-button" href="{% if dealer %}{% url 'dealer-detail' dealer.id %}{% else %}{% url 'dealer-list' %}{% endif %}">Cancel</a></div></form></section>
-{% endblock %}
+<header class="app-header">
+    <div>
+        <p class="page-kicker">Universal Enterprise</p>
+        <h1>{% if dealer %}Edit Shop{% else %}Add Shop{% endif %}</h1>
+        <p class="setup-subtitle">Business contact and shop details.</p>
+    </div>
+    <a class="outline-button" href="{% if dealer %}{% url 'dealer-detail' dealer.id %}{% else %}{% url 'dealer-list' %}{% endif %}">
+        &larr; Back to {% if dealer %}Shop Details{% else %}Shop Credit Ledger{% endif %}
+    </a>
+</header>
 
+{% if messages %}
+<div class="setup-messages">
+    {% for message in messages %}
+    <p class="setup-message {{ message.tags }}">{{ message }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if error %}
+<p class="form-error">{{ error }}</p>
+{% endif %}
+
+<section class="setup-card">
+    <form method="post" enctype="multipart/form-data" class="product-form" id="dealer-form">
+        {% csrf_token %}
+        <fieldset class="shop-details-fieldset">
+            <legend class="shop-details-legend">Shop Details</legend>
+            <div class="shop-form-modern-grid">
+                <label style="grid-column: span 2;">
+                    <span class="field-label-text">Shop Name <span class="required-star">*</span></span>
+                    <input name="name" value="{{ dealer.name|default:'' }}" required placeholder="e.g. Al-Madina General Store" class="modern-input">
+                </label>
+
+                <label style="grid-column: span 1;">
+                    <span class="field-label-text">Shop Code</span>
+                    <input name="code" value="{% if dealer %}{{ dealer.code }}{% else %}{{ dealer_code }}{% endif %}" readonly class="modern-input readonly-input">
+                </label>
+
+                <label style="grid-column: span 2;">
+                    <span class="field-label-text">
+                        Route <span class="required-star">*</span>
+                    </span>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <select name="route_name" id="route-input" required class="modern-input modern-select" style="flex: 1 1 auto; min-width: 0;">
+                            <option value="">Select Route</option>
+                            {% for r_name in distinct_route_names %}
+                            <option value="{{ r_name }}"{% if dealer and dealer.route.route_name == r_name or request.POST.route_name == r_name %} selected{% endif %}>{{ r_name }}</option>
+                            {% empty %}
+                            {% for route in routes %}
+                            <option value="{{ route.route_name }}"{% if dealer and dealer.route.route_name == route.route_name or request.POST.route_name == route.route_name %} selected{% endif %}>{{ route.route_name }}</option>
+                            {% endfor %}
+                            {% endfor %}
+                        </select>
+                        <a href="{% url 'route-management' %}?next={{ request.path }}" class="outline-button" style="height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none;" title="Manage Routes">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="3"></circle>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                            </svg>
+                            Manage Routes
+                        </a>
+                    </div>
+                </label>
+
+                <label style="grid-column: span 1;">
+                    <span class="field-label-text">
+                        Business Group / Products <span class="required-star">*</span>
+                    </span>
+                    <select name="product_group" id="product-group-select" class="modern-input modern-select" required>
+                        <option value="all"{% if not dealer or dealer.is_all_groups %} selected{% endif %}>All Groups (Takes products from all groups)</option>
+                        {% for g in all_groups %}
+                        <option value="{{ g.id }}"{% if dealer and not dealer.is_all_groups and dealer.group_id == g.id %} selected{% endif %}>{{ g.name }} Only</option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label style="grid-column: span 2;">
+                    <span class="field-label-text">Phone Number</span>
+                    <input name="phone" value="{{ dealer.phone|default:'' }}" placeholder="e.g. 01700-000000" class="modern-input">
+                </label>
+
+                <label style="grid-column: span 1;">
+                    <span class="field-label-text">Status</span>
+                    <select name="active" class="modern-input modern-select">
+                        <option value="1"{% if dealer is None or dealer.active %} selected{% endif %}>Active</option>
+                        <option value="0"{% if dealer and not dealer.active %} selected{% endif %}>Inactive</option>
+                    </select>
+                </label>
+
+                <label class="full-span">
+                    <span class="field-label-text">Shop Address</span>
+                    <textarea name="address" rows="2" placeholder="Full shop address or market location" class="modern-textarea">{{ dealer.address|default:'' }}</textarea>
+                </label>
+            </div>
+        </fieldset>
+
+        {% if not dealer %}
+        <!-- Optional Initial Memo / Opening Credit Section -->
+        <fieldset class="memo-integrated-fieldset">
+            <legend class="memo-integrated-legend">Initial Memo / Opening Credit</legend>
+
+            <div class="memo-integrated-header">
+                <div class="memo-brand-info">
+                    <h3 class="memo-brand-name">AAFiA ENTERPRISE</h3>
+                    <p class="memo-brand-sub">DEALER MANAGEMENT SYSTEM</p>
+                    <span class="memo-group-pill">Scope: <strong>Universal Enterprise</strong></span>
+                </div>
+            </div>
+
+            <!-- Memo Metadata Grid -->
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-bottom: 16px;">
+                <label style="display: flex; flex-direction: column; gap: 6px;">
+                    <span class="field-label-text">Memo Date</span>
+                    <input name="memo_date" id="memo-date-input" type="date" value="{{ today|date:'Y-m-d' }}" class="modern-input">
+                </label>
+            </div>
+
+            <!-- Filter Products by Company / Group -->
+            <div class="group-filter-bar" style="display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <span style="font-size: 12px; font-weight: 700; color: #475569;">Filter Products by Company:</span>
+                <button type="button" class="group-filter-pill active" data-group-id="" style="padding: 5px 12px; font-size: 12px; border-radius: 20px; border: 1.5px solid #0f62fe; background: #0f62fe; color: #fff; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+                    <span>All Groups</span>
+                    <span style="background: rgba(255,255,255,0.25); padding: 1px 6px; border-radius: 10px; font-size: 11px;">{{ products|length }}</span>
+                </button>
+                {% for g in all_groups %}
+                <button type="button" class="group-filter-pill" data-group-id="{{ g.pk }}" data-group-name="{{ g.name }}" style="padding: 5px 12px; font-size: 12px; border-radius: 20px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #334155; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                    <span>{% if g.name == "Gold mark" %}Gold Mark{% else %}{{ g.name }}{% endif %}</span>
+                    <span class="pill-count" style="background: #e2e8f0; color: #475569; padding: 1px 6px; border-radius: 10px; font-size: 11px;">0</span>
+                </button>
+                {% endfor %}
+            </div>
+
+            <!-- Dynamic Product Table -->
+            <div class="memo-table-wrap">
+                <table class="memo-product-grid-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px; text-align: center;">SL</th>
+                            <th style="width: 85px;">Code</th>
+                            <th>Product Name</th>
+                            <th style="width: 100px;">Quality / Unit</th>
+                            <th style="width: 110px; text-align: right;">Quantity</th>
+                            <th style="width: 130px; text-align: right;">Unit Price (৳)</th>
+                            <th style="width: 140px; text-align: right;">Total (৳)</th>
+                            <th style="width: 40px; text-align: center;">Del</th>
+                        </tr>
+                    </thead>
+                    <tbody id="memo-product-tbody">
+                        <!-- Rows rendered dynamically by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="memo-table-bottom-actions">
+                <button type="button" id="add-product-row-btn" class="outline-button sm">+ Add Product Row</button>
+                <button type="button" id="clear-product-rows-btn" class="outline-button sm" style="color: #64748b; margin-left: 8px;">Clear Products</button>
+            </div>
+
+            <!-- Totals & Notes Section -->
+            <div class="memo-totals-layout">
+                <div class="memo-note-reminder">
+                    <label style="font-weight: 600; color: #334155; font-size: 13px; margin-bottom: 6px; display: block;">
+                        Remarks / Delivery Notes
+                    </label>
+                    <textarea name="memo_notes" id="memo-notes-input" rows="3" placeholder="Initial delivery notes, references, or credit terms for this memo" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; font-size: 13px; box-sizing: border-box;"></textarea>
+                </div>
+
+                <div class="memo-calculation-panel">
+                    <div class="calc-row">
+                        <span>Subtotal:</span>
+                        <strong id="memo-subtotal-display">0.00</strong>
+                    </div>
+                    <div class="calc-row">
+                        <label for="memo-discount-input">Discount (৳):</label>
+                        <div class="discount-input-wrap">
+                            <input type="number" id="memo-discount-input" name="discount" min="0" step="0.01" value="0.00">
+                        </div>
+                    </div>
+                    <div class="calc-row net-total-row">
+                        <span>Final Memo Amount:</span>
+                        <strong id="memo-net-total-display">0.00</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Posting Options -->
+            <div class="memo-posting-option" style="margin-top: 16px; padding: 12px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <label class="checkbox-label" style="font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="checkbox" name="post_memo_to_ledger" value="1" checked id="post-memo-checkbox">
+                    <span>Post to Credit Ledger immediately</span>
+                </label>
+            </div>
+        </fieldset>
+        {% endif %}
+
+        <div class="product-form-actions">
+            <button class="dark-button" type="submit" id="save-shop-btn">Save Shop</button>
+            <a class="outline-button" href="{% if dealer %}{% url 'dealer-detail' dealer.id %}{% else %}{% url 'dealer-list' %}{% endif %}">Cancel</a>
+        </div>
+    </form>
+</section>
+
+{% if not dealer %}
+<!-- Embedded Products Catalog for all groups -->
+<script id="products-catalog-data" type="application/json">
+[
+    {% for p in products %}
+    {
+        "id": "{{ p.id }}",
+        "group_id": "{{ p.group_id }}",
+        "group_name": "{% if p.group.name == 'Gold mark' %}Gold Mark{% else %}{{ p.group.name|default:''|escapejs }}{% endif %}",
+        "code": "{{ p.code|default:''|escapejs }}",
+        "name": "{{ p.name|escapejs }}",
+        "category": "{{ p.category.name|default:''|escapejs }}",
+        "unit": "{{ p.unit|escapejs }}",
+        "selling_price": "{{ p.selling_price|default:0 }}",
+        "trade_price": "{{ p.trade_price|default:0 }}"
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+]
+</script>
+
+<script>
+(function() {
+    const productsCatalog = JSON.parse(document.getElementById("products-catalog-data") ? document.getElementById("products-catalog-data").textContent : "[]");
+    const tbody = document.getElementById("memo-product-tbody");
+    if (!tbody) return;
+
+    const addRowBtn = document.getElementById("add-product-row-btn");
+    const clearRowsBtn = document.getElementById("clear-product-rows-btn");
+    const discountInput = document.getElementById("memo-discount-input");
+    const subtotalDisplay = document.getElementById("memo-subtotal-display");
+    const netTotalDisplay = document.getElementById("memo-net-total-display");
+    const saveShopBtn = document.getElementById("save-shop-btn");
+
+    let currentGroupId = "";
+
+    function getNormalizedGroupName(name) {
+        if (!name) return "";
+        if (name.toLowerCase() === "gold mark" || name.toLowerCase() === "goldmark") {
+            return "Gold Mark";
+        }
+        return name;
+    }
+
+    // Populate counts on group filter pills
+    document.querySelectorAll(".group-filter-pill[data-group-id]").forEach(pill => {
+        const gid = pill.getAttribute("data-group-id");
+        if (gid) {
+            const count = productsCatalog.filter(p => String(p.group_id) === String(gid)).length;
+            const countSpan = pill.querySelector(".pill-count");
+            if (countSpan) countSpan.textContent = count;
+        }
+    });
+
+    document.querySelectorAll(".group-filter-pill").forEach(pill => {
+        pill.addEventListener("click", function() {
+            document.querySelectorAll(".group-filter-pill").forEach(p => {
+                p.classList.remove("active");
+                p.style.background = "#ffffff";
+                p.style.borderColor = "#cbd5e1";
+                p.style.color = "#334155";
+                p.style.fontWeight = "600";
+            });
+            this.classList.add("active");
+            this.style.background = "#0f62fe";
+            this.style.borderColor = "#0f62fe";
+            this.style.color = "#ffffff";
+            this.style.fontWeight = "700";
+
+            currentGroupId = this.getAttribute("data-group-id") || "";
+            refreshAllProductDropdowns();
+        });
+    });
+
+    function refreshAllProductDropdowns() {
+        tbody.querySelectorAll("tr").forEach(tr => {
+            const sel = tr.querySelector(".row-prod-select");
+            if (sel) {
+                const currentVal = sel.value;
+                sel.innerHTML = buildProductOptions(currentVal);
+                sel.value = currentVal;
+                updateRowBadge(tr);
+            }
+        });
+    }
+
+    function buildProductOptions(selectedId) {
+        let html = '<option value="">-- Choose Product --</option>';
+        const groupOrder = [];
+        const grouped = {};
+
+        productsCatalog.forEach(p => {
+            const isRowSelected = selectedId && String(p.id) === String(selectedId);
+            if (currentGroupId && String(p.group_id) !== String(currentGroupId) && !isRowSelected) {
+                return;
+            }
+            const grp = getNormalizedGroupName(p.group_name) || 'General';
+            if (!grouped[grp]) {
+                grouped[grp] = [];
+                groupOrder.push(grp);
+            }
+            grouped[grp].push(p);
+        });
+
+        groupOrder.forEach(grpName => {
+            html += `<optgroup label="━━━━ ${grpName} (${grouped[grpName].length} items) ━━━━">`;
+            grouped[grpName].forEach(p => {
+                const isSel = (selectedId && String(selectedId) === String(p.id)) ? ' selected' : '';
+                const price = parseFloat(p.selling_price || p.trade_price || 0).toFixed(2);
+                const codeLabel = p.code ? `[${p.code}] ` : '';
+                const displayGroup = getNormalizedGroupName(p.group_name);
+                html += `<option value="${p.id}" data-code="${p.code || ''}" data-unit="${p.unit || 'PCS'}" data-price="${price}" data-group="${displayGroup}"${isSel}>${codeLabel}${p.name} — ৳${price} (${displayGroup})</option>`;
+            });
+            html += `</optgroup>`;
+        });
+        return html;
+    }
+
+    function updateRowBadge(row) {
+        const sel = row.querySelector(".row-prod-select");
+        const badge = row.querySelector(".row-group-badge");
+        if (!sel || !badge) return;
+        const opt = sel.options[sel.selectedIndex];
+        if (opt && opt.value) {
+            const prod = productsCatalog.find(p => String(p.id) === String(opt.value));
+            const groupName = opt.getAttribute("data-group") || (prod ? prod.group_name : "") || "";
+            if (groupName) {
+                badge.textContent = groupName;
+                badge.style.display = "inline-block";
+            } else {
+                badge.style.display = "none";
+            }
+        } else {
+            badge.style.display = "none";
+        }
+    }
+
+    function calculateTotals() {
+        let subtotal = 0;
+        let validItemCount = 0;
+        const rows = tbody.querySelectorAll("tr");
+
+        rows.forEach((tr, index) => {
+            const slCell = tr.querySelector(".row-sl");
+            if (slCell) slCell.textContent = index + 1;
+
+            const prodSelect = tr.querySelector(".row-prod-select");
+            const qtyInput = tr.querySelector(".row-qty");
+            const priceInput = tr.querySelector(".row-price");
+            const totalDisplay = tr.querySelector(".row-total-display");
+
+            const qty = parseFloat(qtyInput ? qtyInput.value : 0) || 0;
+            const price = parseFloat(priceInput ? priceInput.value : 0) || 0;
+            const rowTotal = Math.max(0, qty * price);
+
+            if (totalDisplay) {
+                totalDisplay.textContent = rowTotal.toFixed(2);
+            }
+
+            if (prodSelect && prodSelect.value && qty > 0) {
+                subtotal += rowTotal;
+                validItemCount++;
+            }
+        });
+
+        const discount = parseFloat(discountInput ? discountInput.value : 0) || 0;
+        const netTotal = Math.max(0, subtotal - discount);
+
+        if (subtotalDisplay) subtotalDisplay.textContent = subtotal.toFixed(2);
+        if (netTotalDisplay) netTotalDisplay.textContent = netTotal.toFixed(2);
+
+        if (saveShopBtn) {
+            if (validItemCount > 0 && netTotal > 0) {
+                saveShopBtn.textContent = "Save Shop & Initial Memo";
+            } else {
+                saveShopBtn.textContent = "Save Shop";
+            }
+        }
+    }
+
+    function createRow(initialProduct = null) {
+        const row = document.createElement("tr");
+        const prodId = initialProduct ? initialProduct.id : "";
+        const codeVal = initialProduct ? (initialProduct.code || "") : "";
+        const unitVal = initialProduct ? initialProduct.unit : "PCS";
+        const priceVal = initialProduct ? parseFloat(initialProduct.selling_price || 0).toFixed(2) : "0.00";
+        const qtyVal = initialProduct ? "1" : "0";
+
+        row.innerHTML = `
+            <td style="text-align: center; color: #64748b; font-weight: 600;" class="row-sl">1</td>
+            <td>
+                <input type="text" class="row-code memo-grid-input" value="${codeVal}" placeholder="Code" maxlength="10" style="font-weight: 700; text-align: center; color: #1d4ed8;">
+            </td>
+            <td style="min-width: 250px;">
+                <select name="product_id[]" class="row-prod-select memo-grid-input">
+                    ${buildProductOptions(prodId)}
+                </select>
+                <input type="hidden" name="product_name[]" class="row-prod-name" value="${initialProduct ? initialProduct.name : ''}">
+                <div style="margin-top: 3px;">
+                    <span class="row-group-badge" style="display: none; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: #e0f2fe; color: #0369a1;"></span>
+                </div>
+            </td>
+            <td>
+                <input type="text" name="unit[]" class="row-unit memo-grid-input" value="${unitVal}" placeholder="Unit">
+            </td>
+            <td>
+                <input type="number" name="quantity[]" class="row-qty memo-grid-input" min="0" step="any" value="${qtyVal}" style="text-align: right;">
+            </td>
+            <td>
+                <input type="number" name="unit_price[]" class="row-price memo-grid-input" min="0" step="0.01" value="${priceVal}" style="text-align: right;">
+            </td>
+            <td style="text-align: right; font-weight: 700; color: #0f172a;">
+                <span class="row-total-display">0.00</span>
+            </td>
+            <td style="text-align: center;">
+                <button type="button" class="row-delete-btn" title="Remove Row" aria-label="Remove">&times;</button>
+            </td>
+        `;
+
+        const codeInput = row.querySelector(".row-code");
+        const prodSelect = row.querySelector(".row-prod-select");
+        const nameHidden = row.querySelector(".row-prod-name");
+        const unitInput = row.querySelector(".row-unit");
+        const priceInput = row.querySelector(".row-price");
+        const qtyInput = row.querySelector(".row-qty");
+        const deleteBtn = row.querySelector(".row-delete-btn");
+
+        const syncFromSelect = (updateCodeField = true) => {
+            const opt = prodSelect.options[prodSelect.selectedIndex];
+            if (opt && opt.value) {
+                const prod = productsCatalog.find(p => String(p.id) === String(opt.value));
+                nameHidden.value = prod ? prod.name : opt.textContent.replace(/^\[.*?\]\s*/, '').replace(/\s*—\s*৳.*$/, '').trim();
+                if (updateCodeField) {
+                    codeInput.value = opt.getAttribute("data-code") || (prod ? prod.code : "") || "";
+                }
+                const defaultPrice = opt.getAttribute("data-price") || (prod ? prod.selling_price : 0);
+                const defaultUnit = opt.getAttribute("data-unit") || (prod ? prod.unit : "PCS");
+                if (defaultPrice) priceInput.value = parseFloat(defaultPrice).toFixed(2);
+                if (defaultUnit) unitInput.value = defaultUnit;
+                if (parseFloat(qtyInput.value) <= 0) qtyInput.value = "1";
+            } else {
+                nameHidden.value = "";
+                if (updateCodeField) {
+                    codeInput.value = "";
+                }
+            }
+            updateRowBadge(row);
+            calculateTotals();
+        };
+
+        prodSelect.addEventListener("change", () => syncFromSelect(true));
+
+        const resolveMemoCode = () => {
+            const raw = codeInput.value.trim();
+            const typed = raw.toLowerCase();
+            if (!typed) {
+                if (prodSelect.value) {
+                    prodSelect.value = "";
+                    nameHidden.value = "";
+                    updateRowBadge(row);
+                    calculateTotals();
+                }
+                codeInput.classList.remove("code-matched", "code-unmatched");
+                return;
+            }
+
+            // Search in productsCatalog across ALL groups
+            let matchedProd = productsCatalog.find(p => (p.code || "").trim().toLowerCase() === typed);
+            if (!matchedProd && !isNaN(typed) && typed !== "") {
+                const numTyped = parseInt(typed, 10);
+                matchedProd = productsCatalog.find(p => {
+                    const c = (p.code || "").trim();
+                    return c && !isNaN(c) && parseInt(c, 10) === numTyped;
+                });
+            }
+
+            if (matchedProd) {
+                // If this product option is not in prodSelect currently, rebuild with it included
+                const exists = Array.from(prodSelect.options).some(o => String(o.value) === String(matchedProd.id));
+                if (!exists) {
+                    prodSelect.innerHTML = buildProductOptions(matchedProd.id);
+                }
+                prodSelect.value = matchedProd.id;
+                syncFromSelect(false);
+                codeInput.classList.add("code-matched");
+                codeInput.classList.remove("code-unmatched");
+            } else {
+                codeInput.classList.remove("code-matched");
+                if (typed.length >= 3) {
+                    codeInput.classList.add("code-unmatched");
+                }
+            }
+        };
+
+        codeInput.addEventListener("input", resolveMemoCode);
+        codeInput.addEventListener("change", resolveMemoCode);
+        codeInput.addEventListener("blur", () => {
+            resolveMemoCode();
+            if (prodSelect.value) {
+                const opt = prodSelect.options[prodSelect.selectedIndex];
+                const code = opt ? opt.getAttribute("data-code") : "";
+                if (code) codeInput.value = code;
+            }
+        });
+
+        codeInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                resolveMemoCode();
+                if (prodSelect.value) {
+                    const opt = prodSelect.options[prodSelect.selectedIndex];
+                    const code = opt ? opt.getAttribute("data-code") : "";
+                    if (code) codeInput.value = code;
+                    qtyInput.focus();
+                    qtyInput.select();
+                }
+            }
+        });
+
+        qtyInput.addEventListener("input", calculateTotals);
+        priceInput.addEventListener("input", calculateTotals);
+
+        deleteBtn.addEventListener("click", () => {
+            row.remove();
+            calculateTotals();
+        });
+
+        tbody.appendChild(row);
+        updateRowBadge(row);
+        calculateTotals();
+    }
+
+    // Initialize 1 clean default row
+    createRow();
+
+    if (addRowBtn) {
+        addRowBtn.addEventListener("click", () => {
+            createRow();
+        });
+    }
+
+    if (clearRowsBtn) {
+        clearRowsBtn.addEventListener("click", () => {
+            tbody.innerHTML = "";
+            calculateTotals();
+        });
+    }
+
+    if (discountInput) {
+        discountInput.addEventListener("input", calculateTotals);
+    }
+})();
+</script>
+{% endif %}
+<script>
+(() => {
+    const allRoutes = [
+        {% for r in all_routes %}
+        { id: {{ r.id }}, name: "{{ r.route_name|escapejs }}", groupId: {{ r.group_id }} }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+    const defaultGroupId = {{ current_group.id|default:'null' }};
+    const groupSelect = document.getElementById("product-group-select");
+    const routeSelect = document.getElementById("route-input");
+
+    if (groupSelect && routeSelect && allRoutes.length > 0) {
+        groupSelect.addEventListener("change", () => {
+            const selectedGid = groupSelect.value === "all" ? defaultGroupId : parseInt(groupSelect.value, 10);
+            const currentRouteVal = routeSelect.value;
+            const filtered = selectedGid ? allRoutes.filter(r => r.groupId === selectedGid) : allRoutes;
+            const uniqueNames = Array.from(new Set(filtered.map(r => r.name))).sort();
+
+            routeSelect.innerHTML = '<option value="">Select Route</option>';
+            uniqueNames.forEach(name => {
+                const opt = document.createElement("option");
+                opt.value = name;
+                opt.textContent = name;
+                if (name === currentRouteVal) opt.selected = true;
+                routeSelect.appendChild(opt);
+            });
+        });
+    }
+})();
+</script>
+{% endblock %}

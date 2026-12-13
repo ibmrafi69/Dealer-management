@@ -7,17 +7,361 @@
 </header>
 
 <section class="dashboard-section">
-    <div class="section-heading"><div><p class="page-kicker">Finalized only</p><h2>Today's Overview</h2></div><span>{{ today_date|date:"d F Y" }}</span></div>
-    <div class="metric-grid dashboard-today-grid"><div class="metric-card metric-primary"><span>Today's Sales</span><strong>{{ today.sales|floatformat:2 }}</strong></div><div class="metric-card"><span>Today's Orders</span><strong>{{ today.orders }}</strong></div><div class="metric-card"><span>Today's Returns</span><strong>{{ today.returns|floatformat:2 }}</strong></div><div class="metric-card"><span>Today's Damage</span><strong>{{ today.damage|floatformat:2 }}</strong></div><div class="metric-card"><span>Today's Discount</span><strong>{{ today.discount|floatformat:2 }}</strong></div><div class="metric-card"><span>Today's Expenses</span><strong>{{ today.expenses|floatformat:2 }}</strong></div><div class="metric-card"><span>Today's Shortage</span><strong>{{ today.shortage|floatformat:2 }}</strong></div></div>
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">Finalized only</p>
+            <h2>Today's Overview</h2>
+        </div>
+        <span class="records-period-pill">{{ today_date|date:"d F Y" }}</span>
+    </div>
+    <div class="cumulative-cards-grid">
+        <!-- Card 1: Today's Sales -->
+        <div class="cumulative-card card-sales">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Today's Sales</span>
+                <span class="route-pill" style="font-size: 11px;">{{ today.orders }} Orders</span>
+            </div>
+            <div class="cumulative-card-value">৳ {{ today.sales|floatformat:2 }}</div>
+            <div class="cumulative-card-sub">
+                <span>Net: <strong>৳{{ today.net|floatformat:2 }}</strong></span>
+                <span>&bull; Dairy: <strong>৳{{ today.dairy_sales|floatformat:2 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Card 2: Today's Profit -->
+        <div class="cumulative-card card-profit">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Today's Profit</span>
+                <span class="profit-rate-badge rate-dairy" style="background:#defbe6;color:#047857;">Commission</span>
+            </div>
+            <div class="cumulative-card-value">+৳ {{ today.profit|floatformat:2 }}</div>
+            <div class="cumulative-card-sub">
+                <span>Dairy: <strong>+৳{{ today.dairy_profit|floatformat:2 }}</strong></span>
+                <span>&bull; Non-Dairy: <strong>+৳{{ today.nondairy_profit|floatformat:2 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Card 3: Today's Final Profit (Profit - Daily Expenses) -->
+        <div class="cumulative-card card-profit" style="border-left-color: #059669; background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title" style="color: #047857;">Final Profit</span>
+                <span class="route-pill" style="font-size: 11px; background: #d1fae5; color: #065f46;">Net Profit</span>
+            </div>
+            <div class="cumulative-card-value" style="color: #047857;">
+                {% if today.final_profit >= 0 %}+{% endif %}৳ {{ today.final_profit|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Total Profit − <strong>৳{{ today.expenses|floatformat:2 }}</strong> Exp</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Today's Return Value -->
+        <div class="cumulative-card card-returns">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Return Value</span>
+                <span class="route-pill" style="font-size: 11px; background: #fef3c7; color: #92400e;">Returns</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                ৳ {{ today.returns|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Market Returns</span>
+            </div>
+        </div>
+
+        <!-- Card 5: Today's Damage Value -->
+        <div class="cumulative-card card-returns" style="border-left-color: #e11d48; background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title" style="color: #be123c;">Damage Value</span>
+                <span class="route-pill" style="font-size: 11px; background: #ffe4e6; color: #9f1239;">Damage</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px; color: #be123c;">
+                ৳ {{ today.damage|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Recorded Damage</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Today's Collections & Expenses -->
+        <div class="cumulative-card card-settlement">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Collections &amp; Exp</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                ৳ {{ today.cash|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Cash: <strong>৳{{ today.cash|floatformat:2 }}</strong></span>
+                <span>&bull; Exp: <strong style="color:#b91c1c;">৳{{ today.expenses|floatformat:2 }}</strong></span>
+                {% if today.discount > 0.001 %}
+                <span>&bull; Co. Disc: <strong style="color:#7c3aed;">৳{{ today.discount|floatformat:2 }}</strong></span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Card 5: Today's Settlement Variance -->
+        <div class="cumulative-card {% if today.shortage > 0.001 %}card-variance-danger{% elif today.shortage < -0.001 %}card-variance-success{% else %}card-variance-neutral{% endif %}">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Settlement Balance</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                {% if today.shortage > 0.001 %}
+                    -৳ {{ today.shortage|floatformat:2 }}
+                {% elif today.shortage < -0.001 %}
+                    +৳ {{ today.shortage|stringformat:".2f"|slice:"1:" }}
+                {% else %}
+                    ৳ 0.00
+                {% endif %}
+            </div>
+            <div class="cumulative-card-sub">
+                {% if today.shortage > 0.001 %}
+                    <strong style="color:#dc2626;">Shortage in Collection</strong>
+                {% elif today.shortage < -0.001 %}
+                    <strong style="color:#16a34a;">Surplus Cash Collected</strong>
+                {% else %}
+                    <strong style="color:#475569;">Balanced &amp; Reconciled</strong>
+                {% endif %}
+            </div>
+        </div>
+    </div>
 </section>
 
-<section class="dashboard-section monthly-performance"><div class="section-heading"><div><p class="page-kicker">{{ current_month }}/{{ current_year }}</p><h2>Monthly Performance</h2></div><span>{{ current_month }}/{{ current_year }} finalized invoices</span></div><div class="metric-grid dashboard-month-grid"><div class="metric-card metric-primary"><span>Total Sales</span><strong>{{ monthly.sales|floatformat:2 }}</strong></div><div class="metric-card"><span>Total Orders</span><strong>{{ monthly.orders }}</strong></div><div class="metric-card"><span>Total Returns</span><strong>{{ monthly.returns|floatformat:2 }}</strong></div><div class="metric-card"><span>Total Damage</span><strong>{{ monthly.damage|floatformat:2 }}</strong></div><div class="metric-card"><span>Total Discount</span><strong>{{ monthly.discount|floatformat:2 }}</strong></div><div class="metric-card"><span>Total Expenses</span><strong>{{ monthly.expenses|floatformat:2 }}</strong></div><div class="metric-card"><span>Total Shortage</span><strong>{{ monthly.shortage|floatformat:2 }}</strong></div><div class="metric-card"><span>Total Net Sales</span><strong>{{ monthly.net|floatformat:2 }}</strong></div></div></section>
+<section class="dashboard-section monthly-performance">
+    <div class="section-heading">
+        <div>
+            <p class="page-kicker">{{ current_month }}/{{ current_year }}</p>
+            <h2>Monthly Performance</h2>
+        </div>
+        <span class="records-period-pill">{{ current_month }}/{{ current_year }} Finalized</span>
+    </div>
+    <div class="cumulative-cards-grid">
+        <!-- Card 1: Monthly Sales -->
+        <div class="cumulative-card card-sales">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Total Sales</span>
+                <span class="route-pill" style="font-size: 11px;">{{ monthly.orders }} Orders</span>
+            </div>
+            <div class="cumulative-card-value">৳ {{ monthly.sales|floatformat:2 }}</div>
+            <div class="cumulative-card-sub">
+                <span>Net: <strong>৳{{ monthly.net|floatformat:2 }}</strong></span>
+                <span>&bull; Dairy: <strong>৳{{ monthly.dairy_sales|floatformat:2 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Card 2: Monthly Profit -->
+        <div class="cumulative-card card-profit">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Total Profit</span>
+                <span class="profit-rate-badge rate-dairy" style="background:#defbe6;color:#047857;">Commission</span>
+            </div>
+            <div class="cumulative-card-value">+৳ {{ monthly.profit|floatformat:2 }}</div>
+            <div class="cumulative-card-sub">
+                <span>Dairy: <strong>+৳{{ monthly.dairy_profit|floatformat:2 }}</strong></span>
+                <span>&bull; Non-Dairy: <strong>+৳{{ monthly.nondairy_profit|floatformat:2 }}</strong></span>
+            </div>
+        </div>
+
+        <!-- Card 3: Monthly Final Profit (Profit - Expenses) -->
+        <div class="cumulative-card card-profit" style="border-left-color: #059669; background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title" style="color: #047857;">Final Profit</span>
+                <span class="route-pill" style="font-size: 11px; background: #d1fae5; color: #065f46;">Net Profit</span>
+            </div>
+            <div class="cumulative-card-value" style="color: #047857;">
+                {% if monthly.final_profit >= 0 %}+{% endif %}৳ {{ monthly.final_profit|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Total Profit − <strong>৳{{ monthly.expenses|floatformat:2 }}</strong> Exp</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Monthly Return Value -->
+        <div class="cumulative-card card-returns">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Return Value</span>
+                <span class="route-pill" style="font-size: 11px; background: #fef3c7; color: #92400e;">Returns</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                ৳ {{ monthly.returns|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Market Returns</span>
+            </div>
+        </div>
+
+        <!-- Card 5: Monthly Damage Value -->
+        <div class="cumulative-card card-returns" style="border-left-color: #e11d48; background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title" style="color: #be123c;">Damage Value</span>
+                <span class="route-pill" style="font-size: 11px; background: #ffe4e6; color: #9f1239;">Damage</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px; color: #be123c;">
+                ৳ {{ monthly.damage|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Recorded Damage</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Monthly Collections & Expenses -->
+        <div class="cumulative-card card-settlement">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Collections &amp; Exp</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                ৳ {{ monthly.cash|floatformat:2 }}
+            </div>
+            <div class="cumulative-card-sub">
+                <span>Cash: <strong>৳{{ monthly.cash|floatformat:2 }}</strong></span>
+                <span>&bull; Exp: <strong style="color:#b91c1c;">৳{{ monthly.expenses|floatformat:2 }}</strong></span>
+                {% if monthly.discount > 0.001 %}
+                <span>&bull; Co. Disc: <strong style="color:#7c3aed;">৳{{ monthly.discount|floatformat:2 }}</strong></span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Card 5: Monthly Settlement Variance -->
+        <div class="cumulative-card {% if monthly.shortage > 0.001 %}card-variance-danger{% elif monthly.shortage < -0.001 %}card-variance-success{% else %}card-variance-neutral{% endif %}">
+            <div class="cumulative-card-header">
+                <span class="cumulative-card-title">Settlement Balance</span>
+            </div>
+            <div class="cumulative-card-value" style="font-size: 20px;">
+                {% if monthly.shortage > 0.001 %}
+                    -৳ {{ monthly.shortage|floatformat:2 }}
+                {% elif monthly.shortage < -0.001 %}
+                    +৳ {{ monthly.shortage|stringformat:".2f"|slice:"1:" }}
+                {% else %}
+                    ৳ 0.00
+                {% endif %}
+            </div>
+            <div class="cumulative-card-sub">
+                {% if monthly.shortage > 0.001 %}
+                    <strong style="color:#dc2626;">Shortage in Collection</strong>
+                {% elif monthly.shortage < -0.001 %}
+                    <strong style="color:#16a34a;">Surplus Cash Collected</strong>
+                {% else %}
+                    <strong style="color:#475569;">Balanced &amp; Reconciled</strong>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
 
 <section class="dashboard-chart-grid dashboard-section"><div class="chart-panel"><div class="section-heading"><div><h2>Monthly Sales Trend</h2><span>Daily finalized sales</span></div></div><div class="bar-chart" role="img" aria-label="Daily finalized sales trend">{% for point in sales_trend %}<div class="bar-column"><span class="bar-value">{% if point.value %}{{ point.value|floatformat:0 }}{% endif %}</span><div class="bar-track"><div class="bar-fill sales-fill" style="height: {{ point.percent }}%"></div></div><span class="bar-label">{{ point.day }}</span></div>{% endfor %}</div></div><div class="chart-panel"><div class="section-heading"><div><h2>Monthly Order Trend</h2><span>Unique finalized invoices</span></div></div><div class="bar-chart order-chart" role="img" aria-label="Daily finalized order trend">{% for point in order_trend %}<div class="bar-column"><span class="bar-value">{% if point.value %}{{ point.value }}{% endif %}</span><div class="bar-track"><div class="bar-fill order-fill" style="height: {{ point.percent }}%"></div></div><span class="bar-label">{{ point.day }}</span></div>{% endfor %}</div></div></section>
 
 <section class="dashboard-stock-grid dashboard-section"><div class="stock-overview panel-block"><div class="section-heading"><div><p class="page-kicker">Existing Godown Stock calculation</p><h2>Godown Stock Overview</h2></div><a class="outline-button" href="{% url 'godown-stock' %}">View Stock</a></div><div class="stock-stat-grid"><div><strong>{{ active_product_count }}</strong><span>Active products</span></div><div><strong>{{ in_stock_count }}</strong><span>Currently in stock</span></div><div><strong>{{ out_of_stock_count }}</strong><span>Out of stock</span></div><div><strong>{{ low_stock|length }}</strong><span>Low stock</span></div></div></div><div class="stock-lists panel-block"><div><h3>Low Stock</h3>{% for row in low_stock %}<div class="stock-list-row"><span>{{ row.product.name }}</span><strong>{{ row.current_stock }}</strong></div>{% empty %}<p class="empty-state">No low-stock products.</p>{% endfor %}</div><div><h3>Out of Stock</h3>{% for row in out_of_stock %}<div class="stock-list-row"><span>{{ row.product.name }}</span><strong>{{ row.current_stock }}</strong></div>{% empty %}<p class="empty-state">No out-of-stock products.</p>{% endfor %}</div></div></section>
 
-<section class="dashboard-content-grid dashboard-section"><div class="panel-block"><div class="section-heading"><div><h2>Top Selling Products</h2><span>Finalized sale quantity for {{ current_month }}/{{ current_year }}</span></div></div><div class="ranked-list">{% for product in top_products %}<div class="ranked-row"><span class="rank-number">{{ forloop.counter }}</span><span class="rank-name">{{ product.name }}<small>{{ product.category }}</small></span><strong>{{ product.quantity|floatformat:2 }} {{ product.unit }}</strong></div>{% empty %}<p class="empty-state">No finalized product sales for this period.</p>{% endfor %}</div></div><div class="panel-block"><div class="section-heading"><div><h2>Recent Finalized Invoices</h2><span>Current group only</span></div></div><div class="table-scroll"><table class="data-table dashboard-invoice-table"><thead><tr><th>Date</th><th>Invoice</th><th>Route</th><th>Total Sale</th><th>Status</th><th></th></tr></thead><tbody>{% for invoice in recent_invoices %}<tr><td>{{ invoice.date|date:"d M Y" }}</td><td>{{ invoice.invoice }}</td><td>{{ invoice.route }}</td><td>{{ invoice.total|floatformat:2 }}</td><td><span class="status-pill">{{ invoice.status|upper }}</span></td><td><a class="outline-button" href="{% url 'sales-invoice-detail' invoice.id %}">View Invoice</a></td></tr>{% empty %}<tr><td colspan="6" class="empty-state">No finalized invoices for this period.</td></tr>{% endfor %}</tbody></table></div></div></section>
+<section class="dashboard-content-grid dashboard-section">
+    <div class="panel-block">
+        <div class="section-heading">
+            <div>
+                <h2>Top Selling Products</h2>
+                <span>Finalized sale quantity for {{ current_month }}/{{ current_year }}</span>
+            </div>
+            {% if top_products|length > 10 %}
+            <span class="badge top-sell-count-badge" id="top-sell-badge" style="font-size: 11px; background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 9999px; font-weight: 700; letter-spacing: 0.02em;">
+                Showing 10 of {{ top_products|length }}
+            </span>
+            {% endif %}
+        </div>
+        <div class="ranked-list" id="top-selling-list">
+            {% for product in top_products %}
+            <div class="ranked-row{% if forloop.counter > 10 %} ranked-row-extra{% endif %}" {% if forloop.counter > 10 %}style="display: none;"{% endif %}>
+                <span class="rank-number">{{ forloop.counter }}</span>
+                <span class="rank-name">
+                    {% if product.code %}
+                    <span class="product-code-pill" style="font-size: 11px; padding: 1px 6px; margin-right: 5px;">{{ product.code }}</span>
+                    {% endif %}
+                    {{ product.name }}
+                    <small>{{ product.category }}</small>
+                </span>
+                <strong>{{ product.quantity|floatformat:2 }} {{ product.unit }}</strong>
+            </div>
+            {% empty %}
+            <p class="empty-state">No finalized product sales for this period.</p>
+            {% endfor %}
+        </div>
+        {% if top_products|length > 10 %}
+        <div class="top-sell-actions" style="text-align: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed #e2e8f0;">
+            <button type="button" id="toggle-top-sell-btn" class="outline-button" style="font-size: 12.5px; font-weight: 700; padding: 6px 18px; border-radius: 20px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: #2563eb; border-color: #bfdbfe; background: #eff6ff;">
+                <span id="toggle-top-sell-text">See More / All Sold ({{ top_products|length|add:"-10" }} more products)</span>
+                <svg id="toggle-top-sell-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.2s ease;">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            </button>
+        </div>
+        {% endif %}
+    </div>
+    <div class="panel-block">
+        <div class="section-heading">
+            <div>
+                <h2>Recent Finalized Invoices</h2>
+                <span>Current group only</span>
+            </div>
+        </div>
+        <div class="table-scroll">
+            <table class="data-table dashboard-invoice-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Invoice</th>
+                        <th>Route</th>
+                        <th>Total Sale</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invoice in recent_invoices %}
+                    <tr>
+                        <td>{{ invoice.date|date:"d M Y" }}</td>
+                        <td>{{ invoice.invoice }}</td>
+                        <td>{{ invoice.route }}</td>
+                        <td>{{ invoice.total|floatformat:2 }}</td>
+                        <td><span class="status-pill">{{ invoice.status|upper }}</span></td>
+                        <td><a class="outline-button" href="{% url 'sales-invoice-detail' invoice.id %}">View Invoice</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="empty-state">No finalized invoices for this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<script>
+(() => {
+    const toggleBtn = document.getElementById("toggle-top-sell-btn");
+    const extraRows = document.querySelectorAll(".ranked-row-extra");
+    const toggleText = document.getElementById("toggle-top-sell-text");
+    const toggleIcon = document.getElementById("toggle-top-sell-icon");
+    const badge = document.getElementById("top-sell-badge");
+    if (!toggleBtn || !extraRows.length) return;
+
+    let expanded = false;
+    const totalCount = 10 + extraRows.length;
+    const remainingCount = extraRows.length;
+
+    toggleBtn.addEventListener("click", () => {
+        expanded = !expanded;
+        extraRows.forEach(row => {
+            row.style.display = expanded ? "flex" : "none";
+        });
+        if (expanded) {
+            toggleText.textContent = "See Less (Show Top 10)";
+            if (toggleIcon) toggleIcon.style.transform = "rotate(180deg)";
+            if (badge) badge.textContent = `Showing all ${totalCount} sold products`;
+        } else {
+            toggleText.textContent = `See More / All Sold (${remainingCount} more products)`;
+            if (toggleIcon) toggleIcon.style.transform = "rotate(0deg)";
+            if (badge) badge.textContent = `Showing 10 of ${totalCount}`;
+            toggleBtn.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    });
+})();
+</script>
 
 <section class="dashboard-section quick-actions"><div class="section-heading"><h2>Quick Actions</h2><span>{{ current_group.name }}</span></div><div class="quick-action-grid"><a class="dark-button" href="{% url 'product-setup' %}#product-form">+ Add Product</a><a class="dark-button" href="{% url 'daily-sales-page' %}">+ New Daily Sale</a><a class="dark-button" href="{% url 'godown-add-stock' %}">+ Add Godown Stock</a><a class="outline-button" href="{% url 'daily-summary-page' %}?year={{ current_year }}&month={{ current_month }}">View Monthly Summary</a><a class="outline-button" href="{% url 'godown-stock' %}">View Godown Stock</a></div></section>
 {% endblock %}
